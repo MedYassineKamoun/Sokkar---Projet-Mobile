@@ -1,0 +1,30 @@
+name: sokkar
+description: "Sokkar - Votre partenaire IA. Assistant IA pour les patients diabetiques."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  intl: ^0.19.0
+
+  # --- Objectif 2 : a decommenter au moment de brancher les services ---
+  # firebase_core: ^3.6.0
+  # firebase_auth: ^5.3.1
+  # cloud_firestore: ^5.4.4
+  # cloud_functions: ^5.1.3
+  # mobile_scanner: ^5.2.3     # scan du code-barres (F5)
+  # fl_chart: ^0.69.0          # graphique du journal (F8)
+  # http: ^1.2.2               # Open Food Facts
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
