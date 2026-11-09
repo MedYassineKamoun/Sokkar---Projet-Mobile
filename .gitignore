@@ -1,0 +1,14 @@
+# Systeme
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Fichiers temporaires Office
+~$*
+
+# Secrets : ne jamais versionner
+.env
+*.key
+firebase_options.dart
+google-services.json
+GoogleService-Info.plist
