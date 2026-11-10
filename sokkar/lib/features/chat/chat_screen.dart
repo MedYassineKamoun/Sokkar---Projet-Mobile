@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -389,7 +390,7 @@ class _Bubble extends StatelessWidget {
                       padding: EdgeInsets.only(bottom: 8),
                       child: Row(
                         children: <Widget>[
-                          Icon(Icons.warning_amber_rounded,
+                          Icon(LucideIcons.triangleAlert,
                               size: 17, color: AppColors.alert),
                           SizedBox(width: 6),
                           Text(
@@ -481,7 +482,7 @@ class _SendButton extends StatelessWidget {
           color: enabled ? AppColors.green : const Color(0xFFD5DCE2),
           shape: BoxShape.circle,
         ),
-        child: const Icon(Icons.send, color: Colors.white, size: 22),
+        child: const Icon(LucideIcons.send, color: Colors.white, size: 22),
       ),
     );
   }

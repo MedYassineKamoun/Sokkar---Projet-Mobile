@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -81,7 +82,7 @@ class ObscureToggle extends StatelessWidget {
       onPressed: onToggle,
       color: AppColors.navy,
       icon: Icon(
-        obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+        obscured ? LucideIcons.eye : LucideIcons.eyeOff,
       ),
     );
   }
@@ -96,7 +97,7 @@ class DisclaimerFooter extends StatelessWidget {
     return const Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
-        Icon(Icons.shield_outlined, size: 18, color: AppColors.green),
+        Icon(LucideIcons.shield, size: 18, color: AppColors.green),
         SizedBox(width: 8),
         Flexible(
           child: Text(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
@@ -88,21 +89,21 @@ class _AddActivitySheetState extends State<AddActivitySheet> {
             if (reading == null)
               const _Advice(
                 color: AppColors.infoSurface,
-                icon: Icons.info_outline,
+                icon: LucideIcons.info,
                 text: 'Aucune glycémie récente : notez-en une pour que '
                     'Sokkar puisse vous conseiller avant l’effort.',
               )
             else if (advice != null && advice.level == SafetyLevel.none)
               _Advice(
                 color: AppColors.greenLight,
-                icon: Icons.check_circle_outline,
+                icon: LucideIcons.circleCheck,
                 text: 'Dernière glycémie ${reading.formatted(state.unit)} : '
                     'activité possible.',
               )
             else if (advice != null)
               _Advice(
                 color: AppColors.alertSurface,
-                icon: Icons.warning_amber_rounded,
+                icon: LucideIcons.triangleAlert,
                 text: '${reading.formatted(state.unit)} · '
                     '${advice.message}',
               ),

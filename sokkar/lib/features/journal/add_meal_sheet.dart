@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -115,7 +116,7 @@ class _AddMealSheetState extends State<AddMealSheet> {
               controller: _search,
               decoration: const InputDecoration(
                 labelText: 'Chercher un aliment (facultatif)',
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: Icon(LucideIcons.search),
               ),
               onChanged: _runSearch,
             ),
@@ -127,7 +128,7 @@ class _AddMealSheetState extends State<AddMealSheet> {
                   '${product.carbs100g.toStringAsFixed(1)} g de glucides '
                   'pour 100 g',
                 ),
-                trailing: const Icon(Icons.add_circle_outline,
+                trailing: const Icon(LucideIcons.circlePlus,
                     color: AppColors.green),
                 onTap: () => _add(product),
               ),
@@ -226,19 +227,19 @@ class _PortionRow extends StatelessWidget {
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.remove),
+              icon: const Icon(LucideIcons.minus),
               onPressed: portion.grams <= 10
                   ? null
                   : () => onGrams(portion.grams - 10),
             ),
             IconButton(
-              icon: const Icon(Icons.add),
+              icon: const Icon(LucideIcons.plus),
               onPressed: portion.grams >= 500
                   ? null
                   : () => onGrams(portion.grams + 10),
             ),
             IconButton(
-              icon: const Icon(Icons.close, color: AppColors.alert),
+              icon: const Icon(LucideIcons.x, color: AppColors.alert),
               onPressed: onRemove,
             ),
           ],

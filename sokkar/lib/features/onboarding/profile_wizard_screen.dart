@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
@@ -143,7 +144,7 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
                 children: <Widget>[
                   IconButton(
                     onPressed: _back,
-                    icon: const Icon(Icons.chevron_left),
+                    icon: const Icon(LucideIcons.chevronLeft),
                   ),
                   Expanded(
                     child: ClipRRect(
@@ -196,7 +197,7 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
         children: <Widget>[
           for (final type in DiabetesType.values)
             _ChoiceTile(
-              icon: Icons.water_drop_outlined,
+              icon: LucideIcons.droplet,
               title: type.label,
               subtitle: type.hint,
               selected: _type == type,
@@ -286,9 +287,9 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
           for (final treatment in Treatment.values)
             _ChoiceTile(
               icon: switch (treatment) {
-                Treatment.insulin => Icons.water_drop_outlined,
-                Treatment.tablets => Icons.medication_outlined,
-                Treatment.none => Icons.restaurant_outlined,
+                Treatment.insulin => LucideIcons.droplet,
+                Treatment.tablets => LucideIcons.pill,
+                Treatment.none => LucideIcons.utensils,
               },
               title: treatment.label,
               subtitle: treatment.hint,
@@ -451,7 +452,7 @@ class _ChoiceTile extends StatelessWidget {
                 ),
               ),
               Icon(
-                selected ? Icons.check_circle : Icons.circle_outlined,
+                selected ? LucideIcons.circleCheckBig : LucideIcons.circle,
                 color: selected ? AppColors.green : Colors.black26,
               ),
             ],
@@ -525,7 +526,7 @@ class _InfoBanner extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          const Icon(Icons.shield_outlined, color: AppColors.info, size: 20),
+          const Icon(LucideIcons.shield, color: AppColors.info, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(text, style: Theme.of(context).textTheme.bodySmall),

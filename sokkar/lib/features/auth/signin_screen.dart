@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
@@ -109,7 +110,7 @@ class _SigninScreenState extends State<SigninScreen> {
             controller: _email,
             keyboardType: TextInputType.emailAddress,
             decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.mail_outline),
+              prefixIcon: Icon(LucideIcons.mail),
             ),
           ),
         ),
@@ -121,7 +122,7 @@ class _SigninScreenState extends State<SigninScreen> {
             obscureText: _obscure,
             autofocus: true,
             decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.lock_outline),
+              prefixIcon: const Icon(LucideIcons.lock),
               errorText: _error,
               suffixIcon: ObscureToggle(
                 obscured: _obscure,

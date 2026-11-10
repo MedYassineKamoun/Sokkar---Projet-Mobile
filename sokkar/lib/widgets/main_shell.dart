@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/theme/app_colors.dart';
 import '../features/chat/chat_screen.dart';
@@ -21,10 +22,10 @@ class _MainShellState extends State<MainShell> {
   late int _index = widget.initialIndex;
 
   static const _tabs = <_TabItem>[
-    _TabItem('Accueil', Icons.home_outlined, Icons.home),
-    _TabItem('Chat', Icons.chat_bubble_outline, Icons.chat_bubble),
-    _TabItem('Journal', Icons.article_outlined, Icons.article),
-    _TabItem('Profil', Icons.person_outline, Icons.person),
+    _TabItem('Accueil', LucideIcons.house, LucideIcons.house),
+    _TabItem('Chat', LucideIcons.messageCircle, LucideIcons.messageCircle),
+    _TabItem('Journal', LucideIcons.fileText, LucideIcons.fileText),
+    _TabItem('Profil', LucideIcons.user, LucideIcons.user),
   ];
 
   void _openScan() {
@@ -51,7 +52,7 @@ class _MainShellState extends State<MainShell> {
         foregroundColor: Colors.white,
         shape: const CircleBorder(),
         tooltip: 'Scanner un produit',
-        child: const Icon(Icons.qr_code_scanner),
+        child: const Icon(LucideIcons.scanBarcode),
       ),
       floatingActionButtonLocation: const _LoweredCenterDock(),
       bottomNavigationBar: BottomAppBar(

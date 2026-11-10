@@ -15,6 +15,9 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      // Poppins, la police des maquettes : géométrique, bols circulaires,
+      // « a » à un seul étage. Embarquée dans assets/fonts.
+      fontFamily: 'Poppins',
       scaffoldBackgroundColor: AppColors.background,
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,

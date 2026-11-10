@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -123,7 +124,7 @@ class _JournalScreenState extends State<JournalScreen>
               onPressed: _add,
               backgroundColor: AppColors.navy,
               foregroundColor: Colors.white,
-              child: const Icon(Icons.add),
+              child: const Icon(LucideIcons.plus),
             ),
           ),
         ],
@@ -211,7 +212,7 @@ class _GlucoseTab extends StatelessWidget {
     final readings = state.readings;
     if (readings.isEmpty) {
       return const _EmptyTab(
-        icon: Icons.water_drop_outlined,
+        icon: LucideIcons.droplet,
         text: 'Aucune mesure enregistrée.\nAppuyez sur + pour en noter une.',
       );
     }
@@ -412,7 +413,7 @@ class _ReadingTile extends StatelessWidget {
           backgroundColor:
               risky ? AppColors.alertSurface : AppColors.greenLight,
           child: Icon(
-            Icons.water_drop_outlined,
+            LucideIcons.droplet,
             size: 18,
             color: risky ? AppColors.alert : AppColors.green,
           ),
@@ -447,7 +448,7 @@ class _MealsTab extends StatelessWidget {
     final meals = state.meals;
     if (meals.isEmpty) {
       return const _EmptyTab(
-        icon: Icons.restaurant_outlined,
+        icon: LucideIcons.utensils,
         text: 'Aucun repas enregistré.\nDécrivez-le dans le chat, ou '
             'appuyez sur +.',
       );
@@ -582,7 +583,7 @@ class _MealCard extends StatelessWidget {
                 ),
                 TextButton.icon(
                   onPressed: () => _correct(context),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  icon: const Icon(LucideIcons.pencil, size: 16),
                   label: const Text('Corriger'),
                 ),
               ],
@@ -603,7 +604,7 @@ class _ActivitiesTab extends StatelessWidget {
     final activities = state.activities;
     if (activities.isEmpty) {
       return const _EmptyTab(
-        icon: Icons.directions_run,
+        icon: LucideIcons.footprints,
         text: 'Aucune activité enregistrée.\nAppuyez sur + pour en noter une.',
       );
     }
@@ -649,7 +650,7 @@ class _ActivitiesTab extends StatelessWidget {
           ),
           child: const Row(
             children: <Widget>[
-              Icon(Icons.warning_amber_rounded, color: AppColors.alert),
+              Icon(LucideIcons.triangleAlert, color: AppColors.alert),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -679,7 +680,7 @@ class _ActivityCard extends StatelessWidget {
       child: ListTile(
         leading: const CircleAvatar(
           backgroundColor: AppColors.greenLight,
-          child: Icon(Icons.directions_run, color: AppColors.green, size: 18),
+          child: Icon(LucideIcons.footprints, color: AppColors.green, size: 18),
         ),
         title: Text(activity.type),
         subtitle: Text(
