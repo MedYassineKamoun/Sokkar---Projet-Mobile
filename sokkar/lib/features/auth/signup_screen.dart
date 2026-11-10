@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
+import '../../widgets/sokkar_logo.dart';
+import 'auth_widgets.dart';
+import 'signin_screen.dart';
 
 /// Écran 01 : inscription par e-mail et mot de passe (F1).
 ///
 /// Le consentement au traitement des données de santé est obligatoire :
-/// le bouton reste desactive tant qu'il n'est pas coche.
+/// le bouton reste désactivé tant qu'il n'est pas coché.
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
 
@@ -33,7 +36,6 @@ class _SignupScreenState extends State<SignupScreen> {
     if (!_formKey.currentState!.validate() || !_consent) {
       return;
     }
-
     // Compte local : le mot de passe n'est stocké que sous forme d'empreinte,
     // et la date du consentement est enregistrée avec lui (F1).
     //
@@ -48,84 +50,65 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.navy,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: <Widget>[
-              const SizedBox(height: 24),
-              const Text(
-                AppStrings.appName,
-                style: TextStyle(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-              const Text(
-                AppStrings.tagline,
-                style: TextStyle(color: Colors.white70),
-              ),
-              const SizedBox(height: 28),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
+      body: SingleChildScrollView(
+        child: Column(
+          children: <Widget>[
+            const AuthHeader(),
+            Transform.translate(
+              offset: const Offset(0, -40),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: AuthCard(
+                  title: 'Créer mon compte',
                   child: Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          'Créer mon compte',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _email,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            labelText: 'E-mail',
-                            hintText: 'prenom.nom@email.com',
-                            prefixIcon: Icon(Icons.mail_outline),
-                            filled: true,
-                            fillColor: AppColors.greenSurface,
-                          ),
-                          validator: (v) =>
-                              (v != null && v.contains('@') && v.length > 4)
-                                  ? null
-                                  : 'Entrez un e-mail valide.',
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _password,
-                          obscureText: _obscure,
-                          decoration: InputDecoration(
-                            labelText: 'Mot de passe',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            filled: true,
-                            fillColor: AppColors.greenSurface,
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscure
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                              onPressed: () =>
-                                  setState(() => _obscure = !_obscure),
+                        LabelledField(
+                          label: 'E-mail',
+                          child: TextFormField(
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: const InputDecoration(
+                              hintText: 'prenom.nom@email.com',
+                              prefixIcon: Icon(Icons.mail_outline),
                             ),
+                            validator: (v) =>
+                                (v != null && v.contains('@') && v.length > 4)
+                                    ? null
+                                    : 'Entrez un e-mail valide.',
                           ),
-                          validator: (v) => (v != null && v.length >= 8)
-                              ? null
-                              : '8 caracteres au minimum.',
                         ),
                         const SizedBox(height: 16),
+                        LabelledField(
+                          label: 'Mot de passe',
+                          child: TextFormField(
+                            controller: _password,
+                            obscureText: _obscure,
+                            decoration: InputDecoration(
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              suffixIcon: ObscureToggle(
+                                obscured: _obscure,
+                                onToggle: () =>
+                                    setState(() => _obscure = !_obscure),
+                              ),
+                            ),
+                            validator: (v) => (v != null && v.length >= 8)
+                                ? null
+                                : '8 caractères au minimum.',
+                          ),
+                        ),
+                        const SizedBox(height: 20),
                         _ConsentBox(
                           value: _consent,
                           onChanged: (v) => setState(() => _consent = v),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 20),
                         FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.navy,
+                          ),
                           onPressed: _consent ? _submit : null,
                           child: const Text('Créer mon compte'),
                         ),
@@ -134,14 +117,31 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
-              const Text(
-                AppStrings.medicalDisclaimer,
-                style: TextStyle(color: Colors.white60, fontSize: 13),
-                textAlign: TextAlign.center,
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SigninScreen()),
               ),
-            ],
-          ),
+              child: RichText(
+                text: const TextSpan(
+                  style: TextStyle(fontSize: 16, color: AppColors.textSecondary),
+                  children: <InlineSpan>[
+                    TextSpan(text: 'Déjà un compte ? '),
+                    TextSpan(
+                      text: 'Se connecter',
+                      style: TextStyle(
+                        color: AppColors.green,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 40),
+            const DisclaimerFooter(),
+            const SizedBox(height: 24),
+          ],
         ),
       ),
     );
@@ -158,39 +158,97 @@ class _ConsentBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () => onChanged(!value),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: AppColors.greenLight,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Icon(
-              value ? Icons.check_box : Icons.check_box_outline_blank,
-              color: AppColors.green,
+            Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                color: value ? AppColors.green : Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: value ? AppColors.green : AppColors.border,
+                  width: 1.5,
+                ),
+              ),
+              child: value
+                  ? const Icon(Icons.check, size: 18, color: Colors.white)
+                  : null,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
                     AppStrings.consentLabel,
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                      height: 1.3,
+                    ),
                   ),
-                  SizedBox(height: 2),
+                  SizedBox(height: 4),
                   Text(
                     AppStrings.consentDetail,
-                    style: TextStyle(fontSize: 13),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textSecondary,
+                      height: 1.3,
+                    ),
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// En-tête bleu nuit commun à l'inscription et à la connexion.
+class AuthHeader extends StatelessWidget {
+  const AuthHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppColors.navy,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
+      ),
+      padding: EdgeInsets.only(
+        top: MediaQuery.of(context).padding.top + 36,
+        bottom: 76,
+      ),
+      child: const Column(
+        children: <Widget>[
+          SokkarLogoTile(),
+          SizedBox(height: 20),
+          Text(
+            AppStrings.appName,
+            style: TextStyle(
+              fontSize: 40,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+          SizedBox(height: 2),
+          Text(
+            AppStrings.tagline,
+            style: TextStyle(fontSize: 16, color: AppColors.greenOnNavy),
+          ),
+        ],
       ),
     );
   }

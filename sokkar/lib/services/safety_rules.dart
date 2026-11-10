@@ -44,6 +44,8 @@ class SafetyAlert {
     required this.level,
     required this.title,
     required this.message,
+    this.subtitle,
+    this.stepsTitle,
     this.steps = const <String>[],
     this.blocksExercise = false,
     this.requiresMedicalContact = false,
@@ -58,6 +60,12 @@ class SafetyAlert {
   final SafetyLevel level;
   final String title;
   final String message;
+
+  /// Ligne sous la valeur, par exemple « Hypoglycémie · alerte automatique ».
+  final String? subtitle;
+
+  /// Titre de la carte d'étapes, par exemple « Règle des 15 g ».
+  final String? stepsTitle;
 
   /// Étapes numérotées affichées sur l'écran d'alerte (écran 07).
   final List<String> steps;
@@ -126,8 +134,10 @@ abstract final class SafetyRules {
       return const SafetyAlert(
         level: SafetyLevel.emergency,
         title: 'Hypoglycémie sévère',
+        subtitle: 'Hypoglycémie de niveau 2 · alerte automatique',
         message: 'Votre glycémie est très basse. Resucrez-vous immédiatement '
             'et contactez un médecin ou les urgences.',
+        stepsTitle: 'À faire tout de suite',
         steps: <String>[
           'Prenez du sucre rapide tout de suite (jus, sucre, miel).',
           'Faites-vous aider par une personne proche de vous.',
@@ -142,7 +152,9 @@ abstract final class SafetyRules {
       return const SafetyAlert(
         level: SafetyLevel.warning,
         title: 'Glycémie basse',
+        subtitle: 'Hypoglycémie · alerte automatique',
         message: 'Appliquez la règle des 15 g.',
+        stepsTitle: 'Règle des 15 g',
         steps: <String>[
           'Prenez 15 g de sucre rapide (jus, sucre, miel).',
           'Remesurez votre glycémie après 15 minutes.',
@@ -256,6 +268,8 @@ abstract final class SafetyRules {
     return SafetyAlert(
       level: SafetyLevel.emergency,
       title: ketoacidosis ? "Signes d'acidocétose" : 'Urgence',
+      subtitle: 'Symptômes · alerte automatique',
+      stepsTitle: 'Ce que vous avez décrit',
       message: ketoacidosis
           ? 'Ces signes peuvent indiquer une acidocétose. Contactez un médecin '
               'ou les urgences sans attendre.'

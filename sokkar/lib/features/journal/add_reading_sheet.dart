@@ -100,7 +100,11 @@ class _AddReadingSheetState extends State<AddReadingSheet> {
     if (alert.skipsAi) {
       await navigator.push(
         MaterialPageRoute<void>(
-          builder: (_) => SafetyAlertScreen(alert: alert, reading: reading),
+          builder: (_) => SafetyAlertScreen(
+            alert: alert,
+            reading: reading,
+            unit: _unit,
+          ),
         ),
       );
     }

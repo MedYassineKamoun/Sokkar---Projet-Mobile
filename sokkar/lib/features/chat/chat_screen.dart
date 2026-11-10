@@ -4,6 +4,8 @@ import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
 import '../../models/chat_message.dart';
+import '../../models/patient_profile.dart';
+import '../../widgets/sokkar_logo.dart';
 import '../safety/safety_alert_screen.dart';
 
 /// Écran 04 : chat avec l'agent (F3).
@@ -20,18 +22,22 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  final _focus = FocusNode();
   bool _sending = false;
 
-  static const _suggestions = <String>[
-    'Que puis-je manger ce soir ?',
-    'Puis-je faire du sport maintenant ?',
-    'Voilà ma glycémie, que faire ?',
-  ];
+  /// Amorces de la maquette : elles pré-remplissent le champ, elles
+  /// n'envoient pas seules.
+  static const _starters = <String, String>{
+    'Voilà ma glycémie': 'Voilà ma glycémie : ',
+    'J’ai mangé…': 'J’ai mangé ',
+    'Est-ce grave ?': 'Est-ce grave ? ',
+  };
 
   @override
   void dispose() {
     _input.dispose();
     _scroll.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -62,10 +68,18 @@ class _ChatScreenState extends State<ChatScreen> {
           builder: (_) => SafetyAlertScreen(
             alert: alert,
             reading: state.latestReading,
+            unit: state.unit,
           ),
         ),
       );
     }
+  }
+
+  void _prefill(String starter) {
+    _input
+      ..text = starter
+      ..selection = TextSelection.collapsed(offset: starter.length);
+    _focus.requestFocus();
   }
 
   void _scrollToEnd() {
@@ -84,59 +98,79 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final messages = state.chat;
+    final profile = state.profile;
 
     return SafeArea(
       child: Column(
         children: <Widget>[
-          const _ChatHeader(),
+          _ChatHeader(usesModel: state.usesModel),
           Expanded(
-            child: messages.isEmpty
-                ? const _EmptyChat()
-                : ListView.builder(
-                    controller: _scroll,
-                    padding: const EdgeInsets.all(16),
-                    itemCount: messages.length + (_sending ? 1 : 0),
-                    itemBuilder: (_, i) => i >= messages.length
-                        ? const _Typing()
-                        : _Bubble(message: messages[i]),
-                  ),
-          ),
-          if (messages.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Wrap(
-                spacing: 8,
-                alignment: WrapAlignment.center,
-                children: <Widget>[
-                  for (final s in _suggestions)
-                    ActionChip(
-                      label: Text(s),
-                      onPressed: _sending ? null : () => _send(s),
-                    ),
-                ],
-              ),
+            child: ListView(
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              children: <Widget>[
+                if (profile != null) _ProfileChip(profile: profile),
+                if (messages.isEmpty) const _EmptyChat(),
+                for (final message in messages) _Bubble(message: message),
+                if (_sending) const _Typing(),
+              ],
             ),
+          ),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: <Widget>[
+                for (final entry in _starters.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _Starter(
+                      label: entry.key,
+                      onTap: () => _prefill(entry.value),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.all(12),
+            // La marge basse dégage le bouton de scan, qui flotte au-dessus.
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
             child: Row(
               children: <Widget>[
                 Expanded(
                   child: TextField(
                     controller: _input,
+                    focusNode: _focus,
                     enabled: !_sending,
-                    decoration: const InputDecoration(
+                    textInputAction: TextInputAction.send,
+                    decoration: InputDecoration(
                       hintText: 'Écrire à Sokkar...',
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        borderSide:
+                            const BorderSide(color: AppColors.green, width: 1.5),
+                      ),
                     ),
                     onSubmitted: _send,
                   ),
                 ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _sending ? null : () => _send(_input.text),
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppColors.green,
-                  ),
-                  icon: const Icon(Icons.send, color: Colors.white),
+                const SizedBox(width: 10),
+                _SendButton(
+                  enabled: !_sending,
+                  onTap: () => _send(_input.text),
                 ),
               ],
             ),
@@ -148,55 +182,99 @@ class _ChatScreenState extends State<ChatScreen> {
 }
 
 class _ChatHeader extends StatelessWidget {
-  const _ChatHeader();
+  const _ChatHeader({required this.usesModel});
+
+  final bool usesModel;
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final profile = state.profile;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 8, 16, 14),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
       child: Row(
         children: <Widget>[
-          const CircleAvatar(
-            backgroundColor: AppColors.navy,
-            child: Icon(Icons.auto_awesome, color: Colors.white, size: 18),
-          ),
-          const SizedBox(width: 10),
+          const SokkarLogoAvatar(radius: 24),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(AppStrings.appName,
-                    style: Theme.of(context).textTheme.titleMedium),
-                Text(
-                  profile == null
-                      ? AppStrings.tagline
-                      : '${profile.diabetesType.label} · '
-                          '${profile.treatment.label}',
-                  style: Theme.of(context).textTheme.bodySmall,
+                const Text(
+                  AppStrings.appName,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+                Row(
+                  children: <Widget>[
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: const BoxDecoration(
+                        color: AppColors.green,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      usesModel ? 'Agent IA en ligne' : 'Agent IA · mode local',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.green,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          if (!state.usesModel)
-            Tooltip(
-              message: 'Aucune clé Gemini : réponses construites localement.',
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.infoSurface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'mode local',
-                  style: TextStyle(fontSize: 11, color: AppColors.info),
-                ),
-              ),
-            ),
         ],
+      ),
+    );
+  }
+}
+
+/// Puce verte qui rappelle sur quoi l'agent se base.
+class _ProfileChip extends StatelessWidget {
+  const _ProfileChip({required this.profile});
+
+  final PatientProfile profile;
+
+  /// « a », « a et b », « a, b et c » : une énumération qui se lit.
+  static String _enumerate(List<String> items) {
+    if (items.length <= 1) {
+      return items.join();
+    }
+    return '${items.sublist(0, items.length - 1).join(', ')} et ${items.last}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bits = <String>[
+      profile.diabetesType == DiabetesType.type1 ? 'type 1' : 'type 2',
+      profile.treatment.label.toLowerCase(),
+      if (profile.excludedFoods.isNotEmpty)
+        'sans ${_enumerate(profile.excludedFoods).toLowerCase()}',
+    ];
+
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        decoration: BoxDecoration(
+          color: AppColors.greenLight,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          'Profil : ${bits.join(' · ')}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 14, color: AppColors.navy),
+        ),
       ),
     );
   }
@@ -207,14 +285,12 @@ class _EmptyChat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Text(
-          'Posez votre question à Sokkar.\n\n${AppStrings.medicalDisclaimer}',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 24),
+      child: Text(
+        'Posez votre question à Sokkar.\n\n${AppStrings.medicalDisclaimer}',
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodySmall,
       ),
     );
   }
@@ -228,11 +304,11 @@ class _Typing extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        margin: const EdgeInsets.only(left: 44, bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
         ),
         child: const SizedBox(
           width: 18,
@@ -255,65 +331,157 @@ class _Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPatient = message.role == ChatRole.patient;
-    final color = message.isSafetyAlert
-        ? AppColors.alertSurface
-        : isPatient
-            ? AppColors.navy
-            : AppColors.surface;
 
-    return Align(
-      alignment: isPatient ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        constraints: const BoxConstraints(maxWidth: 300),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(16),
+    if (isPatient) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 14, left: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+          decoration: BoxDecoration(
+            color: AppColors.navySoft,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Text(
+            message.text,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              height: 1.3,
+            ),
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            if (message.isSafetyAlert)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: <Widget>[
-                    Icon(Icons.warning_amber_rounded,
-                        size: 16, color: AppColors.alert),
-                    SizedBox(width: 6),
+      );
+    }
+
+    // L'agent : bulle blanche, avec sa pastille en bas à gauche.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[
+          Container(
+            margin: const EdgeInsets.only(right: 10, bottom: 2),
+            padding: const EdgeInsets.all(3),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: const SokkarLogo(size: 22),
+          ),
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 16,
+              ),
+              decoration: BoxDecoration(
+                color: message.isSafetyAlert
+                    ? AppColors.alertSurface
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (message.isSafetyAlert)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: <Widget>[
+                          Icon(Icons.warning_amber_rounded,
+                              size: 17, color: AppColors.alert),
+                          SizedBox(width: 6),
+                          Text(
+                            'Alerte de sécurité',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.alert,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Text(
+                    message.text,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      height: 1.35,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  if (message.notice != null) ...<Widget>[
+                    const SizedBox(height: 10),
                     Text(
-                      'Alerte de sécurité',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.alert,
+                      message.notice!,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontStyle: FontStyle.italic,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
-                ),
-              ),
-            Text(
-              message.text,
-              style: TextStyle(
-                color: isPatient && !message.isSafetyAlert
-                    ? Colors.white
-                    : AppColors.navy,
+                ],
               ),
             ),
-            if (message.notice != null) ...<Widget>[
-              const SizedBox(height: 8),
-              Text(
-                message.notice!,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontStyle: FontStyle.italic,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Starter extends StatelessWidget {
+  const _Starter({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        decoration: BoxDecoration(
+          color: AppColors.infoSurface,
+          borderRadius: BorderRadius.circular(20),
         ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: AppColors.navy,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SendButton extends StatelessWidget {
+  const _SendButton({required this.enabled, required this.onTap});
+
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: 54,
+        height: 54,
+        decoration: BoxDecoration(
+          color: enabled ? AppColors.green : const Color(0xFFD5DCE2),
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(Icons.send, color: Colors.white, size: 22),
       ),
     );
   }
