@@ -53,7 +53,7 @@ class _MainShellState extends State<MainShell> {
         tooltip: 'Scanner un produit',
         child: const Icon(Icons.qr_code_scanner),
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButtonLocation: const _LoweredCenterDock(),
       bottomNavigationBar: BottomAppBar(
         color: AppColors.surface,
         height: 68,
@@ -74,6 +74,21 @@ class _MainShellState extends State<MainShell> {
         ),
       ),
     );
+  }
+}
+
+/// Le bouton de scan, centré mais posé plus bas que la position par défaut :
+/// ainsi il repose sur la barre, comme dans les maquettes, au lieu de
+/// recouvrir le bas du contenu.
+class _LoweredCenterDock extends FloatingActionButtonLocation {
+  const _LoweredCenterDock();
+
+  static const _drop = 18.0;
+
+  @override
+  Offset getOffset(ScaffoldPrelayoutGeometry geometry) {
+    final base = FloatingActionButtonLocation.centerDocked.getOffset(geometry);
+    return Offset(base.dx, base.dy + _drop);
   }
 }
 

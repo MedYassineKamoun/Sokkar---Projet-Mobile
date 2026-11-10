@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
+import 'auth_widgets.dart';
+import 'signup_screen.dart';
 
 /// Connexion au compte local (F1).
 ///
@@ -20,9 +21,8 @@ class _SigninScreenState extends State<SigninScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
-  String? _error;
-
   bool _prefilled = false;
+  String? _error;
 
   @override
   void didChangeDependencies() {
@@ -45,8 +45,7 @@ class _SigninScreenState extends State<SigninScreen> {
   }
 
   Future<void> _submit() async {
-    final state = AppScope.of(context);
-    final ok = await state.signIn(
+    final ok = await AppScope.of(context).signIn(
       email: _email.text,
       password: _password.text,
     );
@@ -60,86 +59,120 @@ class _SigninScreenState extends State<SigninScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final hasAccount = AppScope.of(context).hasAccount;
+
     return Scaffold(
-      backgroundColor: AppColors.navy,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: <Widget>[
-              const SizedBox(height: 40),
-              const Text(
-                AppStrings.appName,
-                style: TextStyle(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+      body: SingleChildScrollView(
+        child: Column(
+          children: <Widget>[
+            const AuthHeader(),
+            Transform.translate(
+              offset: const Offset(0, -40),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: AuthCard(
+                  title: 'Me connecter',
+                  child: hasAccount
+                      ? _buildForm()
+                      : const _NoAccount(),
                 ),
               ),
-              const Text(AppStrings.tagline,
-                  style: TextStyle(color: Colors.white70)),
-              const SizedBox(height: 28),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text('Me connecter',
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'E-mail',
-                          prefixIcon: Icon(Icons.mail_outline),
-                          filled: true,
-                          fillColor: AppColors.greenSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _password,
-                        obscureText: _obscure,
-                        autofocus: true,
-                        decoration: InputDecoration(
-                          labelText: 'Mot de passe',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          filled: true,
-                          fillColor: AppColors.greenSurface,
-                          errorText: _error,
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscure
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                            onPressed: () =>
-                                setState(() => _obscure = !_obscure),
-                          ),
-                        ),
-                        onSubmitted: (_) => _submit(),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: _submit,
-                        child: const Text('Me connecter'),
-                      ),
-                    ],
+            ),
+            if (Navigator.of(context).canPop())
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text(
+                  'Retour',
+                  style: TextStyle(
+                    color: AppColors.green,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
-              const Text(
-                AppStrings.medicalDisclaimer,
-                style: TextStyle(color: Colors.white60, fontSize: 13),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
+            const SizedBox(height: 40),
+            const DisclaimerFooter(),
+            const SizedBox(height: 24),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        LabelledField(
+          label: 'E-mail',
+          child: TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.mail_outline),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        LabelledField(
+          label: 'Mot de passe',
+          child: TextField(
+            controller: _password,
+            obscureText: _obscure,
+            autofocus: true,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.lock_outline),
+              errorText: _error,
+              suffixIcon: ObscureToggle(
+                obscured: _obscure,
+                onToggle: () => setState(() => _obscure = !_obscure),
+              ),
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ),
+        const SizedBox(height: 20),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+          onPressed: _submit,
+          child: const Text('Me connecter'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Cas où quelqu'un ouvre la connexion alors qu'aucun compte n'existe sur
+/// l'appareil : il n'y a rien à quoi se connecter.
+class _NoAccount extends StatelessWidget {
+  const _NoAccount();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          'Aucun compte n’existe sur cet appareil. Les données de Sokkar '
+          'restent en local : il faut donc créer un compte ici.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 18),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+          onPressed: () {
+            final navigator = Navigator.of(context);
+            if (navigator.canPop()) {
+              navigator.pop();
+            } else {
+              navigator.pushReplacement(
+                MaterialPageRoute<void>(builder: (_) => const SignupScreen()),
+              );
+            }
+          },
+          child: const Text('Créer mon compte'),
+        ),
+      ],
     );
   }
 }

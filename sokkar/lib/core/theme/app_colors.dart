@@ -1,28 +1,55 @@
 import 'package:flutter/material.dart';
 
-/// Palette de Sokkar, reprise des maquettes du dossier `Pages`.
+/// Palette de Sokkar.
+///
+/// Les valeurs sont relevées au pixel dans les maquettes du dossier `Pages`,
+/// pas choisies à l'œil : si une maquette change, il faut les réechantillonner.
 abstract final class AppColors {
-  /// Bleu nuit : titres, barres, boutons secondaires.
-  static const navy = Color(0xFF0D2137);
-  static const navySoft = Color(0xFF14365A);
+  /// Bleu nuit : fonds d'en-tête, cartes pleines, titres.
+  static const navy = Color(0xFF0F2A57);
 
-  /// Vert Sokkar : action principale, états valides.
-  static const green = Color(0xFF157A5E);
-  static const greenLight = Color(0xFFD9EDE4);
-  static const greenSurface = Color(0xFFEAF4EF);
+  /// Variante plus claire, utilisée pour les bulles du patient.
+  static const navySoft = Color(0xFF223B64);
+
+  /// Vert Sokkar : action principale.
+  static const green = Color(0xFF17706C);
+
+  /// Vert clair : consentement, puces de profil, onglets.
+  static const greenLight = Color(0xFFDDF3EA);
+
+  /// Même famille, un cran plus pâle.
+  static const greenSurface = Color(0xFFEAF6F1);
+
+  /// Vert du texte secondaire sur fond sombre.
+  static const greenOnNavy = Color(0xFF7FD2B4);
 
   /// Fonds.
-  static const background = Color(0xFFF3F8F5);
+  static const background = Color(0xFFF4FAF7);
   static const surface = Color(0xFFFFFFFF);
 
-  /// Alerte de sécurité (écran 07).
-  static const alert = Color(0xFFB03A2E);
-  static const alertSurface = Color(0xFFFBE4DE);
+  /// Bordure des champs de saisie.
+  static const border = Color(0xFFE4E9EE);
 
-  /// Information neutre.
+  /// Alerte de sécurité (écran 07).
+  static const alert = Color(0xFFB8483C);
+  static const alertSurface = Color(0xFFFDE3DE);
+
+  /// Pastille des repas dans le résumé du jour.
+  static const mealSurface = Color(0xFFF6D3CE);
+
+  /// Information neutre, et puces de suggestion du chat.
   static const info = Color(0xFF2B5F8A);
-  static const infoSurface = Color(0xFFE6EEF7);
+  static const infoSurface = Color(0xFFDCE8F7);
 
   static const textPrimary = navy;
-  static const textSecondary = Color(0xFF5B7085);
+  static const textSecondary = Color(0xFF6B7F94);
+
+  /// Couleurs du Nutri-Score, adoucies comme dans la maquette 05.
+  static const nutriscore = <String, Color>{
+    'a': Color(0xFF58B890),
+    'b': Color(0xFF96C93D),
+    'c': Color(0xFFF2DB6E),
+    'd': Color(0xFFF08A24),
+    'e': Color(0xFFED7B6A),
+  };
 }

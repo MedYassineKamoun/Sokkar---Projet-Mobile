@@ -10,6 +10,11 @@ abstract final class AppStrings {
   static const medicalDisclaimer =
       'Sokkar conseille, il ne remplace pas votre médecin.';
 
+  /// Même rappel, sans point final : il accompagne une icône de bouclier
+  /// en bas des écrans de compte.
+  static const medicalDisclaimerShort =
+      'Sokkar conseille, il ne remplace pas votre médecin';
+
   static const mealEstimateNotice =
       'Estimation approximative : vous pouvez la corriger.';
 

@@ -4,9 +4,11 @@ import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
 import '../../data/food_repository.dart';
 import '../../models/food_product.dart';
+import '../../models/meal.dart';
 import '../../models/patient_profile.dart';
+import '../../widgets/sokkar_logo.dart';
 
-/// Écran 05 : fiche d'un produit (F5).
+/// Écran 05 : scan d'un produit (F5).
 ///
 /// La caméra n'est pas encore branchée : le code-barres se saisit à la main
 /// ou le produit se cherche par son nom. La recherche tape dans la base
@@ -55,77 +57,343 @@ class _ScanScreenState extends State<ScanScreen> {
     });
   }
 
+  void _rescan() {
+    setState(() {
+      _selected = null;
+      _searched = false;
+      _results = const <FoodProduct>[];
+      _query.clear();
+    });
+  }
+
+  Future<void> _addToJournal(FoodProduct product) async {
+    final state = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final now = DateTime.now();
+
+    await state.addMeal(
+      Meal(
+        description: product.displayName,
+        eatenAt: now,
+        label: Meal.labelFromHour(now),
+        estimatedCarbsG: product.carbs100g,
+      ),
+    );
+    if (!mounted) {
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          '${product.name} ajouté au journal pour 100 g '
+          '(≈ ${product.carbs100g.round()} g de glucides).',
+        ),
+      ),
+    );
+    navigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final selected = _selected;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Chercher un produit')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: <Widget>[
-            TextField(
-              controller: _query,
-              autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'Nom du produit ou code-barres',
-                prefixIcon: Icon(Icons.search),
+      backgroundColor: AppColors.navy,
+      body: Column(
+        children: <Widget>[
+          _ScanHeader(
+            controller: _query,
+            onSearch: _search,
+            // Une fois la fiche ouverte, le cadre se réduit pour lui
+            // laisser la place.
+            compact: selected != null,
+          ),
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
-              onChanged: _search,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${state.foods.count} produits dans la base, '
-              'source ${state.foods.source}.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 16),
-            if (selected != null)
-              _ProductSheet(product: selected, profile: state.profile)
-            else if (_searched && _results.isEmpty)
-              const _NotFound()
-            else
-              for (final product in _results)
-                Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    title: Text(product.name),
-                    subtitle: Text(
-                      '${product.brand ?? 'sans marque'} · '
-                      '${product.carbs100g.toStringAsFixed(1)} g de glucides '
-                      'pour 100 g',
-                    ),
-                    trailing: _NutriScore(grade: product.nutriscore),
-                    onTap: () => setState(() => _selected = product),
-                  ),
-                ),
-            const SizedBox(height: 24),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.infoSurface,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
+              child: Column(
                 children: <Widget>[
-                  const Icon(Icons.photo_camera_outlined,
-                      color: AppColors.info, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Le scan par la caméra viendra plus tard. En attendant, '
-                      'tapez le code-barres ou le nom.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                  Container(
+                    width: 48,
+                    height: 5,
+                    margin: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(3),
                     ),
+                  ),
+                  Expanded(
+                    child: selected != null
+                        ? _ProductSheet(
+                            product: selected,
+                            profile: state.profile,
+                            onRescan: _rescan,
+                            onAdd: () => _addToJournal(selected),
+                          )
+                        : _ResultsList(
+                            results: _results,
+                            searched: _searched,
+                            count: state.foods.count,
+                            source: state.foods.source,
+                            onPick: (p) => setState(() => _selected = p),
+                          ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _ScanHeader extends StatelessWidget {
+  const _ScanHeader({
+    required this.controller,
+    required this.onSearch,
+    required this.compact,
+  });
+
+  final TextEditingController controller;
+  final ValueChanged<String> onSearch;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        top: MediaQuery.of(context).padding.top + 8,
+        left: 20,
+        right: 20,
+        bottom: 16,
+      ),
+      child: Column(
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              InkWell(
+                onTap: () => Navigator.of(context).maybePop(),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.chevron_left, color: Colors.white),
+                ),
+              ),
+              const Expanded(
+                child: Text(
+                  'Scanner un produit',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 44),
+            ],
+          ),
+          SizedBox(height: compact ? 10 : 16),
+          _ScanFrame(height: compact ? 72 : 118),
+          const SizedBox(height: 12),
+          TextField(
+            controller: controller,
+            autofocus: true,
+            style: const TextStyle(color: AppColors.navy),
+            decoration: InputDecoration(
+              hintText: 'Nom du produit ou code-barres',
+              prefixIcon: const Icon(Icons.search),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            onChanged: onSearch,
+          ),
+          if (!compact) ...<Widget>[
+            const SizedBox(height: 10),
+            const Text(
+              'La caméra viendra plus tard : tapez le code-barres ou le nom',
+              style: TextStyle(color: Colors.white70, fontSize: 14),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Le cadre de visée de la maquette, dessiné plutôt qu'importé.
+class _ScanFrame extends StatelessWidget {
+  const _ScanFrame({required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: CustomPaint(painter: _FramePainter()),
+    );
+  }
+}
+
+class _FramePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const inset = 36.0;
+    const corner = 34.0;
+    final rect = Rect.fromLTWH(
+      inset,
+      0,
+      size.width - inset * 2,
+      size.height,
+    );
+
+    final brackets = Paint()
+      ..color = AppColors.greenOnNavy
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    const r = 18.0;
+    final path = Path()
+      // Coin haut gauche
+      ..moveTo(rect.left, rect.top + corner)
+      ..lineTo(rect.left, rect.top + r)
+      ..arcToPoint(Offset(rect.left + r, rect.top), radius: const Radius.circular(r))
+      ..lineTo(rect.left + corner, rect.top)
+      // Coin haut droit
+      ..moveTo(rect.right - corner, rect.top)
+      ..lineTo(rect.right - r, rect.top)
+      ..arcToPoint(Offset(rect.right, rect.top + r), radius: const Radius.circular(r))
+      ..lineTo(rect.right, rect.top + corner)
+      // Coin bas droit
+      ..moveTo(rect.right, rect.bottom - corner)
+      ..lineTo(rect.right, rect.bottom - r)
+      ..arcToPoint(Offset(rect.right - r, rect.bottom),
+          radius: const Radius.circular(r))
+      ..lineTo(rect.right - corner, rect.bottom)
+      // Coin bas gauche
+      ..moveTo(rect.left + corner, rect.bottom)
+      ..lineTo(rect.left + r, rect.bottom)
+      ..arcToPoint(Offset(rect.left, rect.bottom - r),
+          radius: const Radius.circular(r))
+      ..lineTo(rect.left, rect.bottom - corner);
+    canvas.drawPath(path, brackets);
+
+    // Un code-barres figuré, comme dans la maquette.
+    final bars = Paint()..color = Colors.white.withValues(alpha: 0.55);
+    const widths = <double>[3, 6, 2, 4, 3, 7, 2, 3, 5, 2, 6, 3, 4, 2, 5, 3];
+    final barsWidth =
+        widths.fold<double>(0, (sum, w) => sum + w + 3) - 3;
+    var x = rect.center.dx - barsWidth / 2;
+    final top = rect.center.dy - rect.height * 0.3;
+    final bottom = rect.center.dy + rect.height * 0.3;
+    for (final w in widths) {
+      canvas.drawRect(Rect.fromLTRB(x, top, x + w, bottom), bars);
+      x += w + 3;
+    }
+
+    // Le trait de lecture.
+    final line = Paint()
+      ..shader = const LinearGradient(
+        colors: <Color>[
+          Color(0x00FF7A5C),
+          Color(0xFFFF7A5C),
+          Color(0x00FF7A5C),
+        ],
+      ).createShader(rect)
+      ..strokeWidth = 2.5;
+    canvas.drawLine(
+      Offset(rect.left - 10, rect.center.dy),
+      Offset(rect.right + 10, rect.center.dy),
+      line,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _ResultsList extends StatelessWidget {
+  const _ResultsList({
+    required this.results,
+    required this.searched,
+    required this.count,
+    required this.source,
+    required this.onPick,
+  });
+
+  final List<FoodProduct> results;
+  final bool searched;
+  final int count;
+  final String source;
+  final ValueChanged<FoodProduct> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    if (searched && results.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(20),
+        child: _NotFound(),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      children: <Widget>[
+        Text(
+          '$count produits dans la base · source $source',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 12),
+        for (final product in results)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: Text(
+                product.name,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                '${product.brand ?? 'sans marque'} · '
+                '${product.carbs100g.toStringAsFixed(1)} g de glucides '
+                'pour 100 g',
+              ),
+              trailing: NutriScoreBadge(grade: product.nutriscore),
+              onTap: () => onPick(product),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -136,19 +404,19 @@ class _NotFound extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.alertSurface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Text(
             'Produit absent de la base',
-            style: TextStyle(fontWeight: FontWeight.w700),
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             'La base est figée dans l’application : elle ne contient pas '
             'tous les produits. Vous pouvez décrire ce que vous mangez dans '
@@ -163,87 +431,155 @@ class _NotFound extends StatelessWidget {
 
 /// Fiche nutritionnelle et avis de Sokkar.
 class _ProductSheet extends StatelessWidget {
-  const _ProductSheet({required this.product, required this.profile});
+  const _ProductSheet({
+    required this.product,
+    required this.profile,
+    required this.onRescan,
+    required this.onAdd,
+  });
 
   final FoodProduct product;
   final PatientProfile? profile;
+  final VoidCallback onRescan;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            children: <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          product.name,
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navy,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Pour 100 g · source Open Food Facts',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  NutriScoreScale(grade: product.nutriscore),
+                ],
+              ),
+              const SizedBox(height: 22),
+              Row(
+                children: <Widget>[
+                  _Nutrient(
+                    value: product.carbs100g,
+                    label: 'Glucides',
+                    color: AppColors.navy,
+                  ),
+                  _Nutrient(
+                    value: product.sugars100g,
+                    label: 'dont sucres',
+                    color: AppColors.alert,
+                  ),
+                  _Nutrient(
+                    value: product.fiber100g,
+                    label: 'Fibres',
+                    color: AppColors.green,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    const SokkarLogoAvatar(radius: 20),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(product.name,
-                              style:
-                                  Theme.of(context).textTheme.titleMedium),
-                          Text(
-                            'Pour 100 g · source Open Food Facts',
-                            style: Theme.of(context).textTheme.bodySmall,
+                          const Text(
+                            'Avis de Sokkar',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text.rich(
+                            TextSpan(
+                              style: const TextStyle(
+                                fontSize: 16,
+                                height: 1.35,
+                                color: AppColors.navy,
+                              ),
+                              children: <InlineSpan>[
+                                TextSpan(text: advice(product, profile)),
+                                const TextSpan(
+                                  text: ' Selon votre profil.',
+                                  style: TextStyle(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    _NutriScore(grade: product.nutriscore),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: <Widget>[
-                    _Nutrient(
-                      value: product.carbs100g,
-                      label: 'Glucides',
-                      color: AppColors.navy,
-                    ),
-                    _Nutrient(
-                      value: product.sugars100g,
-                      label: 'dont sucres',
-                      color: AppColors.alert,
-                    ),
-                    _Nutrient(
-                      value: product.fiber100g,
-                      label: 'Fibres',
-                      color: AppColors.green,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.greenSurface,
-            borderRadius: BorderRadius.circular(14),
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const Icon(Icons.auto_awesome,
-                  color: AppColors.green, size: 20),
-              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const Text('Avis de Sokkar',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 4),
-                    Text(advice(product, profile)),
-                  ],
+                child: OutlinedButton(
+                  onPressed: onRescan,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: const Text('Rescanner'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: onAdd,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: const Text('Ajouter au journal'),
                 ),
               ),
             ],
@@ -288,10 +624,10 @@ class _ProductSheet extends StatelessWidget {
     }
 
     final conseil = product.carbs100g >= 20 || product.isSugarHeavy
-        ? ' À garder pour une petite portion, plutôt en fin de repas.'
+        ? ' À garder pour une petite portion, plutôt après un repas.'
         : ' Il s’intègre facilement à un repas.';
 
-    final prudence = profile?.isOnInsulin ?? false
+    final prudence = (profile?.isOnInsulin ?? false)
         ? ' Sous insuline, tenez-en compte dans votre suivi.'
         : '';
 
@@ -318,11 +654,12 @@ class _Nutrient extends StatelessWidget {
           Text(
             value == null ? '—' : '${value!.toStringAsFixed(1)} g',
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
               color: color,
             ),
           ),
+          const SizedBox(height: 2),
           Text(label, style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
@@ -330,18 +667,11 @@ class _Nutrient extends StatelessWidget {
   }
 }
 
-class _NutriScore extends StatelessWidget {
-  const _NutriScore({required this.grade});
+/// Pastille unique, pour les listes.
+class NutriScoreBadge extends StatelessWidget {
+  const NutriScoreBadge({required this.grade, super.key});
 
   final String? grade;
-
-  static const _colors = <String, Color>{
-    'a': Color(0xFF038141),
-    'b': Color(0xFF85BB2F),
-    'c': Color(0xFFFECB02),
-    'd': Color(0xFFEE8100),
-    'e': Color(0xFFE63E11),
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -353,14 +683,64 @@ class _NutriScore extends StatelessWidget {
       height: 32,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: _colors[grade] ?? AppColors.textSecondary,
-        borderRadius: BorderRadius.circular(8),
+        color: AppColors.nutriscore[grade] ?? AppColors.textSecondary,
+        borderRadius: BorderRadius.circular(9),
       ),
       child: Text(
         grade!.toUpperCase(),
         style: const TextStyle(
           color: Colors.white,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+/// L'échelle A à E, la lettre du produit étant seule en pleine couleur,
+/// comme dans la maquette 05.
+class NutriScoreScale extends StatelessWidget {
+  const NutriScoreScale({required this.grade, super.key});
+
+  final String? grade;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (final letter in const <String>['a', 'b', 'c', 'd', 'e'])
+          _Letter(letter: letter, active: letter == grade),
+      ],
+    );
+  }
+}
+
+class _Letter extends StatelessWidget {
+  const _Letter({required this.letter, required this.active});
+
+  final String letter;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AppColors.nutriscore[letter]!;
+    final size = active ? 34.0 : 28.0;
+    return Container(
+      width: size,
+      height: size,
+      margin: const EdgeInsets.only(left: 3),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: active ? color : color.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Text(
+        letter.toUpperCase(),
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: active ? 17 : 14,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );

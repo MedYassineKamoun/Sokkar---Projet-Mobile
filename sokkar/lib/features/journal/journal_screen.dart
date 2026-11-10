@@ -69,16 +69,39 @@ class _JournalScreenState extends State<JournalScreen>
                   ],
                 ),
               ),
-              TabBar(
-                controller: _tabs,
-                labelColor: AppColors.green,
-                unselectedLabelColor: AppColors.textSecondary,
-                indicatorColor: AppColors.green,
-                tabs: const <Widget>[
-                  Tab(text: 'Glycémie'),
-                  Tab(text: 'Repas'),
-                  Tab(text: 'Activités'),
-                ],
+              // Onglets en pastilles, comme dans la maquette 06.
+              Container(
+                margin: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppColors.greenLight,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: TabBar(
+                  controller: _tabs,
+                  indicator: BoxDecoration(
+                    color: AppColors.green,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  dividerColor: Colors.transparent,
+                  splashBorderRadius: BorderRadius.circular(12),
+                  labelColor: Colors.white,
+                  unselectedLabelColor: AppColors.navy,
+                  labelStyle: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                  unselectedLabelStyle: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
+                  tabs: const <Widget>[
+                    Tab(text: 'Glycémie'),
+                    Tab(text: 'Repas'),
+                    Tab(text: 'Activités'),
+                  ],
+                ),
               ),
               Expanded(
                 child: TabBarView(
@@ -219,7 +242,7 @@ class _GlucoseTab extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
-                    height: 150,
+                    height: 170,
                     child: _GlucoseChart(
                       readings: week.reversed.toList(),
                       unit: state.unit,
@@ -241,8 +264,14 @@ class _GlucoseTab extends StatelessWidget {
 class _GlucoseChart extends StatelessWidget {
   const _GlucoseChart({required this.readings, required this.unit});
 
+  /// Bornes de la zone de suivi, en mg/dL : au-dessus de l'hypoglycémie et
+  /// en dessous du seuil au-delà duquel l'agent devient prudent.
+  static const _targetHighMgPerDl = 180.0;
+
   final List<GlucoseReading> readings;
   final GlucoseUnit unit;
+
+  static const _dayLetters = <String>['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
   @override
   Widget build(BuildContext context) {
@@ -256,18 +285,45 @@ class _GlucoseChart extends StatelessWidget {
 
     final values = spots.map((s) => s.y).toList();
     final low = GlucoseUnits.fromMgPerDl(SafetyRules.hypoLevel1, unit);
-    final high = GlucoseUnits.fromMgPerDl(SafetyRules.exerciseCeiling, unit);
+    final target = GlucoseUnits.fromMgPerDl(_targetHighMgPerDl, unit);
     final minY = <double>[...values, low].reduce((a, b) => a < b ? a : b);
-    final maxY = <double>[...values, high * 0.6].reduce((a, b) => a > b ? a : b);
-    final marge = (maxY - minY) * 0.2 + 0.01;
+    final maxY = <double>[...values, target].reduce((a, b) => a > b ? a : b);
+    final marge = (maxY - minY) * 0.18 + 0.01;
 
     return LineChart(
       LineChartData(
         minY: minY - marge,
         maxY: maxY + marge,
         gridData: const FlGridData(show: false),
-        titlesData: const FlTitlesData(show: false),
         borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          leftTitles: const AxisTitles(),
+          topTitles: const AxisTitles(),
+          rightTitles: const AxisTitles(),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 24,
+              interval: 1,
+              getTitlesWidget: (value, meta) {
+                final index = value.round();
+                if (index < 0 || index >= readings.length) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _dayLetters[readings[index].takenAt.weekday - 1],
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
             getTooltipItems: (spots) => spots
@@ -281,6 +337,16 @@ class _GlucoseChart extends StatelessWidget {
                 .toList(),
           ),
         ),
+        // La zone de suivi, en fond, comme dans la maquette 06.
+        rangeAnnotations: RangeAnnotations(
+          horizontalRangeAnnotations: <HorizontalRangeAnnotation>[
+            HorizontalRangeAnnotation(
+              y1: low,
+              y2: target,
+              color: AppColors.greenLight.withValues(alpha: 0.55),
+            ),
+          ],
+        ),
         // Repère visuel : en dessous, c'est une hypoglycémie.
         extraLinesData: ExtraLinesData(
           horizontalLines: <HorizontalLine>[
@@ -289,6 +355,16 @@ class _GlucoseChart extends StatelessWidget {
               color: AppColors.alert.withValues(alpha: 0.4),
               strokeWidth: 1,
               dashArray: <int>[4, 4],
+              label: HorizontalLineLabel(
+                show: true,
+                alignment: Alignment.topLeft,
+                padding: const EdgeInsets.only(left: 2, bottom: 2),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+                labelResolver: (_) => 'zone de suivi',
+              ),
             ),
           ],
         ),
