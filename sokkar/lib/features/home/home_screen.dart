@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -65,7 +66,7 @@ class HomeScreen extends StatelessWidget {
           Row(
             children: <Widget>[
               _SummaryTile(
-                icon: Icons.restaurant,
+                icon: LucideIcons.utensils,
                 iconColor: const Color(0xFFD9644F),
                 iconBackground: AppColors.mealSurface,
                 value: '${state.todayMeals.length}',
@@ -74,7 +75,7 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               _SummaryTile(
-                icon: Icons.monitor_heart_outlined,
+                icon: LucideIcons.activity,
                 iconColor: AppColors.green,
                 iconBackground: AppColors.greenLight,
                 value: '$minutes min',
@@ -82,7 +83,7 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               _SummaryTile(
-                icon: Icons.water_drop_outlined,
+                icon: LucideIcons.droplet,
                 iconColor: AppColors.info,
                 iconBackground: AppColors.infoSurface,
                 value: '${state.todayReadings.length}',
@@ -93,7 +94,7 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 22),
           FilledButton.icon(
             onPressed: () => onOpenTab?.call(1),
-            icon: const Icon(Icons.chat_bubble_outline),
+            icon: const Icon(LucideIcons.messageCircle),
             label: const Text('Demander à Sokkar'),
           ),
           const SizedBox(height: 12),
@@ -101,7 +102,7 @@ class HomeScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const ScanScreen()),
             ),
-            icon: const Icon(Icons.qr_code_scanner),
+            icon: const Icon(LucideIcons.scanBarcode),
             label: const Text('Scanner un produit'),
           ),
           const SizedBox(height: 28),
@@ -208,7 +209,7 @@ class _LatestReadingCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Icon(
-                    Icons.water_drop_outlined,
+                    LucideIcons.droplet,
                     color: risky ? Colors.white : AppColors.greenOnNavy,
                   ),
                 ),
@@ -352,7 +353,7 @@ class _EmptyReadingCard extends StatelessWidget {
               side: const BorderSide(color: Colors.white54),
               minimumSize: const Size.fromHeight(48),
             ),
-            icon: const Icon(Icons.add),
+            icon: const Icon(LucideIcons.plus),
             label: const Text('Noter ma glycémie'),
           ),
         ],

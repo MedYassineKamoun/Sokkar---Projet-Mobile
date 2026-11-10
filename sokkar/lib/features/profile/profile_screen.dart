@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
 import '../../models/patient_profile.dart';
+import '../../widgets/sokkar_logo.dart';
 import '../onboarding/profile_wizard_screen.dart';
 
 /// Écran 08 : mon profil. Toutes les réponses du questionnaire restent
@@ -57,15 +59,11 @@ class ProfileScreen extends StatelessWidget {
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
         children: <Widget>[
           Row(
             children: <Widget>[
-              const CircleAvatar(
-                radius: 26,
-                backgroundColor: AppColors.navy,
-                child: Icon(Icons.person, color: Colors.white),
-              ),
+              const SokkarLogoAvatar(radius: 28),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -81,127 +79,146 @@ class ProfileScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Modifier mon profil',
-                onPressed: () => _edit(context, profile),
-                icon: const Icon(Icons.edit_outlined),
+            ],
+          ),
+          const SizedBox(height: 20),
+          _Card(
+            children: <Widget>[
+              _ProfileRow(
+                icon: LucideIcons.droplet,
+                label: 'Type de diabète',
+                value: Text(
+                  profile.diabetesType == DiabetesType.type1
+                      ? 'Type 1'
+                      : 'Type 2',
+                  style: _valueStyle,
+                ),
+                onTap: () => _edit(context, profile),
+              ),
+              _ProfileRow(
+                icon: LucideIcons.user,
+                label: 'Âge',
+                value: Text('${profile.age} ans', style: _valueStyle),
+                onTap: () => _edit(context, profile),
+              ),
+              _ProfileRow(
+                icon: LucideIcons.activity,
+                label: 'Poids · taille',
+                value: Text(
+                  '${profile.weightKg.round()} kg · '
+                  '${profile.heightCm.round()} cm',
+                  style: _valueStyle,
+                ),
+                onTap: () => _edit(context, profile),
+              ),
+              _ProfileRow(
+                icon: LucideIcons.pill,
+                label: 'Traitement',
+                value: Text(profile.treatment.label, style: _valueStyle),
+                onTap: () => _edit(context, profile),
+              ),
+              _ProfileRow(
+                icon: LucideIcons.utensils,
+                label: 'Aliments exclus',
+                value: profile.excludedFoods.isEmpty
+                    ? const Text('Aucun', style: _valueStyle)
+                    : Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: <Widget>[
+                          for (final food in profile.excludedFoods)
+                            _ExcludedChip(label: food),
+                        ],
+                      ),
+                onTap: () => _edit(context, profile),
+                isLast: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _Card(
+            children: <Widget>[
+              _ToggleRow(
+                icon: LucideIcons.shieldCheck,
+                title: 'Données de santé',
+                subtitle: state.account == null
+                    ? AppStrings.consentDetail
+                    : 'Consentement donné le '
+                        '${_date(state.account!.consentGivenAt)}. '
+                        '${AppStrings.consentDetail}',
+                value: true,
+                // Le consentement ne se retire pas d'un interrupteur : il
+                // faut effacer ses données, ce que propose le bouton plus bas.
+                onChanged: null,
+              ),
+              _ToggleRow(
+                icon: LucideIcons.bell,
+                title: 'Rappels',
+                subtitle: 'Mesure, repas, activité (optionnel)',
+                value: state.remindersEnabled,
+                onChanged: (v) => state.setReminders(enabled: v),
+                isLast: true,
               ),
             ],
           ),
           const SizedBox(height: 20),
-          Card(
-            child: Column(
-              children: <Widget>[
-                _ProfileRow(
-                  icon: Icons.water_drop_outlined,
-                  label: 'Type de diabète',
-                  value: profile.diabetesType.label,
-                  onTap: () => _edit(context, profile),
-                ),
-                _ProfileRow(
-                  icon: Icons.person_outline,
-                  label: 'Âge',
-                  value: '${profile.age} ans',
-                  onTap: () => _edit(context, profile),
-                ),
-                _ProfileRow(
-                  icon: Icons.monitor_weight_outlined,
-                  label: 'Poids · taille',
-                  value: '${profile.weightKg.round()} kg · '
-                      '${profile.heightCm.round()} cm',
-                  onTap: () => _edit(context, profile),
-                ),
-                _ProfileRow(
-                  icon: Icons.medication_outlined,
-                  label: 'Traitement',
-                  value: profile.treatment.label,
-                  onTap: () => _edit(context, profile),
-                ),
-                _ProfileRow(
-                  icon: Icons.restaurant_outlined,
-                  label: 'Aliments exclus',
-                  value: profile.excludedFoods.isEmpty
-                      ? 'Aucun'
-                      : profile.excludedFoods.join(', '),
-                  onTap: () => _edit(context, profile),
-                  isLast: true,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Column(
-              children: <Widget>[
-                ListTile(
-                  leading: const Icon(Icons.shield_outlined,
-                      color: AppColors.green),
-                  title: const Text('Données de santé'),
-                  subtitle: Text(
-                    state.account == null
-                        ? AppStrings.consentDetail
-                        : 'Consentement donné le '
-                            '${_date(state.account!.consentGivenAt)}. '
-                            '${AppStrings.consentDetail}',
-                  ),
-                ),
-                SwitchListTile(
-                  value: state.remindersEnabled,
-                  activeThumbColor: AppColors.green,
-                  onChanged: (v) => state.setReminders(enabled: v),
-                  secondary: const Icon(Icons.notifications_outlined,
-                      color: AppColors.green),
-                  title: const Text('Rappels'),
-                  subtitle: const Text('Mesure, repas, activité (optionnel)'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.inventory_2_outlined,
-                  color: AppColors.green),
-              title: const Text('Base d’aliments'),
-              subtitle: Text(
-                '${state.foods.count} produits · '
-                '${state.foods.source}, extraits le '
-                '${state.foods.extractedOn}',
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: () => _erase(context),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.alert,
-              side: const BorderSide(color: AppColors.alert),
-            ),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Effacer mes données'),
-          ),
-          const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: state.signOut,
-            icon: const Icon(Icons.logout),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.alert,
+              side: const BorderSide(color: AppColors.alert, width: 1.5),
+            ),
+            icon: const Icon(LucideIcons.logOut, size: 20),
             label: const Text('Se déconnecter'),
           ),
-          const SizedBox(height: 16),
-          Text(
-            AppStrings.medicalDisclaimer,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
+          const SizedBox(height: 14),
+          Center(
+            child: TextButton.icon(
+              onPressed: () => _erase(context),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.textSecondary,
+              ),
+              icon: const Icon(LucideIcons.trash2, size: 16),
+              label: const Text('Effacer mes données de cet appareil'),
+            ),
           ),
         ],
       ),
     );
   }
 
+  static const _valueStyle = TextStyle(
+    fontSize: 16,
+    fontWeight: FontWeight.w700,
+    color: AppColors.navy,
+  );
+
   static String _date(DateTime date) =>
       '${date.day.toString().padLeft(2, '0')}/'
       '${date.month.toString().padLeft(2, '0')}/${date.year}';
 }
 
+class _Card extends StatelessWidget {
+  const _Card({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(children: children),
+    );
+  }
+}
+
+/// Une ligne du profil : pastille, libellé à gauche, valeur à droite,
+/// crayon au bout — comme dans la maquette 08.
 class _ProfileRow extends StatelessWidget {
   const _ProfileRow({
     required this.icon,
@@ -213,7 +230,7 @@ class _ProfileRow extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final String value;
+  final Widget value;
   final VoidCallback onTap;
   final bool isLast;
 
@@ -221,23 +238,149 @@ class _ProfileRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: <Widget>[
-        ListTile(
-          leading: CircleAvatar(
-            backgroundColor: AppColors.greenLight,
-            child: Icon(icon, color: AppColors.green, size: 18),
-          ),
-          title: Text(label, style: Theme.of(context).textTheme.bodySmall),
-          subtitle: Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: AppColors.navy,
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.greenLight,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: AppColors.green, size: 18),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // La valeur prend sa largeur naturelle, plafonnée ; le
+                // libellé occupe le reste. Rendre les deux flexibles leur
+                // ferait partager la place à parts égales et couperait les
+                // mots.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    // Sans widthFactor, l'Align occuperait les 160 px même
+                    // pour un texte court, et le libellé serait écrasé.
+                    widthFactor: 1,
+                    child: value,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  LucideIcons.pencil,
+                  size: 16,
+                  color: Color(0xFFA7B4C2),
+                ),
+              ],
             ),
           ),
-          trailing: const Icon(Icons.chevron_right, size: 20),
-          onTap: onTap,
         ),
-        if (!isLast) const Divider(height: 1, indent: 72),
+        if (!isLast) const Divider(height: 1, color: AppColors.border),
+      ],
+    );
+  }
+}
+
+class _ExcludedChip extends StatelessWidget {
+  const _ExcludedChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.mealSurface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFFC0503F),
+        ),
+      ),
+    );
+  }
+}
+
+class _ToggleRow extends StatelessWidget {
+  const _ToggleRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    this.isLast = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(icon, color: AppColors.green, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Switch(
+                value: value,
+                onChanged: onChanged,
+                activeThumbColor: Colors.white,
+                activeTrackColor: AppColors.green,
+              ),
+            ],
+          ),
+        ),
+        if (!isLast) const Divider(height: 1, color: AppColors.border),
       ],
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
@@ -188,7 +189,7 @@ class _ScanHeader extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(Icons.chevron_left, color: Colors.white),
+                  child: const Icon(LucideIcons.chevronLeft, color: Colors.white),
                 ),
               ),
               const Expanded(
@@ -214,7 +215,7 @@ class _ScanHeader extends StatelessWidget {
             style: const TextStyle(color: AppColors.navy),
             decoration: InputDecoration(
               hintText: 'Nom du produit ou code-barres',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(LucideIcons.search),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(28),
                 borderSide: BorderSide.none,

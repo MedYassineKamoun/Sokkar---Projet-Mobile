@@ -28,6 +28,9 @@ dependencies:
   # Graphique de glycémie du journal (F8).
   fl_chart: ^0.69.0
 
+  # Jeu d'icônes des maquettes : traits fins et bouts arrondis.
+  lucide_icons_flutter: ^3.0.0
+
   # --- Plus tard ---
   # mobile_scanner: ^5.2.3   # camera pour le code-barres (F5)
   #
@@ -44,3 +47,20 @@ flutter:
   assets:
     - assets/aliments.json
     - assets/logo_sokkar.png
+
+  # Poppins : la police des maquettes. Embarquée plutôt que téléchargée au
+  # lancement, pour que l'application reste utilisable hors connexion.
+  # Licence SIL Open Font, voir assets/fonts/POPPINS-OFL.txt.
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Poppins-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Poppins-ExtraBold.ttf
+          weight: 800

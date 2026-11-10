@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -72,7 +73,7 @@ class _SignupScreenState extends State<SignupScreen> {
                             keyboardType: TextInputType.emailAddress,
                             decoration: const InputDecoration(
                               hintText: 'prenom.nom@email.com',
-                              prefixIcon: Icon(Icons.mail_outline),
+                              prefixIcon: Icon(LucideIcons.mail),
                             ),
                             validator: (v) =>
                                 (v != null && v.contains('@') && v.length > 4)
@@ -87,7 +88,7 @@ class _SignupScreenState extends State<SignupScreen> {
                             controller: _password,
                             obscureText: _obscure,
                             decoration: InputDecoration(
-                              prefixIcon: const Icon(Icons.lock_outline),
+                              prefixIcon: const Icon(LucideIcons.lock),
                               suffixIcon: ObscureToggle(
                                 obscured: _obscure,
                                 onToggle: () =>
@@ -180,7 +181,7 @@ class _ConsentBox extends StatelessWidget {
                 ),
               ),
               child: value
-                  ? const Icon(Icons.check, size: 18, color: Colors.white)
+                  ? const Icon(LucideIcons.check, size: 18, color: Colors.white)
                   : null,
             ),
             const SizedBox(width: 12),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../models/glucose_reading.dart';
@@ -48,7 +49,7 @@ class SafetyAlertScreen extends StatelessWidget {
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
-                        Icons.warning_amber_rounded,
+                        LucideIcons.triangleAlert,
                         color: AppColors.alert,
                         size: 46,
                       ),
@@ -132,7 +133,7 @@ class SafetyAlertScreen extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.alert,
                       ),
-                      icon: const Icon(Icons.phone),
+                      icon: const Icon(LucideIcons.phone),
                       label: const Text('Contacter un médecin ou les urgences'),
                     ),
                     const SizedBox(height: 10),
@@ -271,7 +272,7 @@ class _SportNotice extends StatelessWidget {
       ),
       child: const Row(
         children: <Widget>[
-          Icon(Icons.directions_run, color: AppColors.alert, size: 22),
+          Icon(LucideIcons.footprints, color: AppColors.alert, size: 22),
           SizedBox(width: 12),
           Expanded(
             child: Text.rich(
