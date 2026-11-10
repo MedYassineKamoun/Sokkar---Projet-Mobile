@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
-import '../onboarding/profile_wizard_screen.dart';
+import '../../data/app_state.dart';
 
 /// Écran 01 : inscription par e-mail et mot de passe (F1).
 ///
@@ -29,14 +29,19 @@ class _SignupScreenState extends State<SignupScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate() || !_consent) {
       return;
     }
-    // Objectif 2 : créer le compte via FirebaseAuth, puis enregistrer le
-    // consentement et sa date dans Firestore.
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const ProfileWizardScreen()),
+
+    // Compte local : le mot de passe n'est stocké que sous forme d'empreinte,
+    // et la date du consentement est enregistrée avec lui (F1).
+    //
+    // Pas de navigation ici : c'est `_Root` qui décide de l'écran à afficher
+    // selon l'état. Sinon, une déconnexion ne ramènerait nulle part.
+    await AppScope.of(context).signUp(
+      email: _email.text,
+      password: _password.text,
     );
   }
 

@@ -2,16 +2,58 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
-import '../../services/demo_data.dart';
+import '../../data/app_state.dart';
+import '../../models/patient_profile.dart';
+import '../onboarding/profile_wizard_screen.dart';
 
 /// Écran 08 : mon profil. Toutes les réponses du questionnaire restent
 /// modifiables (F2).
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  Future<void> _edit(BuildContext context, PatientProfile profile) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ProfileWizardScreen(initial: profile),
+        ),
+      );
+
+  Future<void> _erase(BuildContext context) async {
+    final state = AppScope.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Effacer mes données ?'),
+        content: const Text(
+          'Votre compte, votre profil, vos mesures, vos repas et vos '
+          'activités seront supprimés de cet appareil. Cette action est '
+          'définitive.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.alert),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Effacer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) {
+      await state.eraseEverything();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    const profile = DemoData.profile;
+    final state = AppScope.of(context);
+    final profile = state.profile;
+    if (profile == null) {
+      return const SizedBox.shrink();
+    }
 
     return SafeArea(
       child: ListView(
@@ -25,19 +67,24 @@ class ProfileScreen extends StatelessWidget {
                 child: Icon(Icons.person, color: Colors.white),
               ),
               const SizedBox(width: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'Mon profil',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  Text(
-                    '${profile.diabetesType.label} · '
-                    '${profile.treatment.label}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('Mon profil',
+                        style: Theme.of(context).textTheme.headlineMedium),
+                    Text(
+                      '${profile.diabetesType.label} · '
+                      '${profile.treatment.label}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Modifier mon profil',
+                onPressed: () => _edit(context, profile),
+                icon: const Icon(Icons.edit_outlined),
               ),
             ],
           ),
@@ -49,22 +96,26 @@ class ProfileScreen extends StatelessWidget {
                   icon: Icons.water_drop_outlined,
                   label: 'Type de diabète',
                   value: profile.diabetesType.label,
+                  onTap: () => _edit(context, profile),
                 ),
                 _ProfileRow(
                   icon: Icons.person_outline,
                   label: 'Âge',
                   value: '${profile.age} ans',
+                  onTap: () => _edit(context, profile),
                 ),
                 _ProfileRow(
                   icon: Icons.monitor_weight_outlined,
                   label: 'Poids · taille',
                   value: '${profile.weightKg.round()} kg · '
                       '${profile.heightCm.round()} cm',
+                  onTap: () => _edit(context, profile),
                 ),
                 _ProfileRow(
                   icon: Icons.medication_outlined,
                   label: 'Traitement',
                   value: profile.treatment.label,
+                  onTap: () => _edit(context, profile),
                 ),
                 _ProfileRow(
                   icon: Icons.restaurant_outlined,
@@ -72,6 +123,7 @@ class ProfileScreen extends StatelessWidget {
                   value: profile.excludedFoods.isEmpty
                       ? 'Aucun'
                       : profile.excludedFoods.join(', '),
+                  onTap: () => _edit(context, profile),
                   isLast: true,
                 ),
               ],
@@ -81,27 +133,24 @@ class ProfileScreen extends StatelessWidget {
           Card(
             child: Column(
               children: <Widget>[
-                SwitchListTile(
-                  value: true,
-                  activeThumbColor: AppColors.green,
-                  onChanged: (_) {},
-                  secondary: const Icon(
-                    Icons.shield_outlined,
-                    color: AppColors.green,
-                  ),
+                ListTile(
+                  leading: const Icon(Icons.shield_outlined,
+                      color: AppColors.green),
                   title: const Text('Données de santé'),
-                  subtitle: const Text(
-                    'Consentement donné. ${AppStrings.consentDetail}',
+                  subtitle: Text(
+                    state.account == null
+                        ? AppStrings.consentDetail
+                        : 'Consentement donné le '
+                            '${_date(state.account!.consentGivenAt)}. '
+                            '${AppStrings.consentDetail}',
                   ),
                 ),
                 SwitchListTile(
-                  value: false,
+                  value: state.remindersEnabled,
                   activeThumbColor: AppColors.green,
-                  onChanged: (_) {},
-                  secondary: const Icon(
-                    Icons.notifications_outlined,
-                    color: AppColors.green,
-                  ),
+                  onChanged: (v) => state.setReminders(enabled: v),
+                  secondary: const Icon(Icons.notifications_outlined,
+                      color: AppColors.green),
                   title: const Text('Rappels'),
                   subtitle: const Text('Mesure, repas, activité (optionnel)'),
                 ),
@@ -109,19 +158,48 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.inventory_2_outlined,
+                  color: AppColors.green),
+              title: const Text('Base d’aliments'),
+              subtitle: Text(
+                '${state.foods.count} produits · '
+                '${state.foods.source}, extraits le '
+                '${state.foods.extractedOn}',
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           OutlinedButton.icon(
-            onPressed: () {},
+            onPressed: () => _erase(context),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.alert,
               side: const BorderSide(color: AppColors.alert),
             ),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Effacer mes données'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: state.signOut,
             icon: const Icon(Icons.logout),
             label: const Text('Se déconnecter'),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            AppStrings.medicalDisclaimer,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ),
     );
   }
+
+  static String _date(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/'
+      '${date.month.toString().padLeft(2, '0')}/${date.year}';
 }
 
 class _ProfileRow extends StatelessWidget {
@@ -129,12 +207,14 @@ class _ProfileRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    required this.onTap,
     this.isLast = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final VoidCallback onTap;
   final bool isLast;
 
   @override
@@ -154,8 +234,8 @@ class _ProfileRow extends StatelessWidget {
               color: AppColors.navy,
             ),
           ),
-          trailing: const Icon(Icons.edit_outlined, size: 18),
-          onTap: () {},
+          trailing: const Icon(Icons.chevron_right, size: 20),
+          onTap: onTap,
         ),
         if (!isLast) const Divider(height: 1, indent: 72),
       ],

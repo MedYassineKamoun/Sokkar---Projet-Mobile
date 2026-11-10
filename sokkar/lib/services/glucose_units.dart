@@ -1,6 +1,6 @@
 /// Unités de glycémie acceptées par l'application (F8).
 ///
-/// En Tunisie les resultats sont le plus souvent donnes en g/L, mais les
+/// En Tunisie les résultats sont le plus souvent donnés en g/L, mais les
 /// seuils de référence sont publiés en mg/dL : tout est donc stocké en
 /// mg/dL et converti à l'affichage.
 ///
@@ -18,6 +18,11 @@ enum GlucoseUnit {
 
   /// Nombre de décimales à afficher pour cette unité.
   final int decimals;
+
+  static GlucoseUnit fromName(String? name) => GlucoseUnit.values.firstWhere(
+        (u) => u.name == name,
+        orElse: () => GlucoseUnit.gPerL,
+      );
 }
 
 abstract final class GlucoseUnits {

@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../data/app_state.dart';
 import '../../models/patient_profile.dart';
-import '../../widgets/main_shell.dart';
+import '../../services/glucose_units.dart';
 
 /// Écrans 02à à 02e : questionnaire de profil en 5 etapes (F2).
 ///
 /// Le traitement est demande sans jamais la dose : on veut seulement savoir
 /// si le risque d'hypoglycémie est élevé (section 7).
 class ProfileWizardScreen extends StatefulWidget {
-  const ProfileWizardScreen({super.key});
+  const ProfileWizardScreen({this.initial, super.key});
+
+  /// Profil existant à modifier. `null` à la première inscription.
+  final PatientProfile? initial;
+
+  bool get isEditing => initial != null;
 
   @override
   State<ProfileWizardScreen> createState() => _ProfileWizardScreenState();
@@ -38,6 +44,22 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
   Treatment? _treatment;
   final Set<String> _excluded = <String>{};
   ActivityLevel? _activityLevel;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    if (initial == null) {
+      return;
+    }
+    _type = initial.diabetesType;
+    _age = initial.age;
+    _weight = initial.weightKg;
+    _height = initial.heightCm;
+    _treatment = initial.treatment;
+    _excluded.addAll(initial.excludedFoods);
+    _activityLevel = initial.activityLevel;
+  }
 
   bool get _canContinue => switch (_step) {
         0 => _type != null,
@@ -74,7 +96,8 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
     );
   }
 
-  void _finish() {
+  Future<void> _finish() async {
+    final previous = widget.initial;
     final profile = PatientProfile(
       diabetesType: _type!,
       age: _age,
@@ -83,14 +106,23 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
       treatment: _treatment!,
       excludedFoods: _excluded.toList(),
       activityLevel: _activityLevel,
+      // L'unité préférée et le mode d'insuline ne sont pas demandés ici :
+      // on garde ce qui était déjà enregistré.
+      insulinDelivery: previous?.insulinDelivery ?? InsulinDelivery.unknown,
+      preferredUnit: previous?.preferredUnit ?? GlucoseUnit.gPerL,
     );
-    // Objectif 2 : enregistrer `profile` dans Firestore, sous l'identifiant
-    // du patient, avec des règles d'accès qui le reservent à son propriétaire.
-    debugPrint('Profil créé : ${profile.toAiContext()}');
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const MainShell()),
-    );
+    final state = AppScope.of(context);
+    final navigator = Navigator.of(context);
+    await state.saveProfile(profile);
+    if (!mounted) {
+      return;
+    }
+    // En modification, cet écran a été empilé : il faut le dépiler. À la
+    // première inscription, `_Root` bascule tout seul vers l'application.
+    if (widget.isEditing) {
+      navigator.pop();
+    }
   }
 
   @override

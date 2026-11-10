@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'data/app_state.dart';
 
-void main() {
-  // Objectif 2 : initialiser Firebase ici, avant runApp.
-  //   WidgetsFlutterBinding.ensureInitialized();
-  //   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  runApp(const SokkarApp());
+Future<void> main() async {
+  // Nécessaire avant de lire le stockage local et les assets.
+  WidgetsFlutterBinding.ensureInitialized();
+  final state = await AppState.load();
+  runApp(SokkarApp(state: state));
 }
