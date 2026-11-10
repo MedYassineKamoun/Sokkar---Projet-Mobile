@@ -1,6 +1,6 @@
 import '../services/glucose_units.dart';
 
-/// Moment de la mesure, demande à la saisie (F8).
+/// Moment de la mesure, demandé à la saisie (F8).
 enum MeasurementMoment {
   fasting('À jeun'),
   beforeMeal('Avant repas'),
@@ -9,6 +9,12 @@ enum MeasurementMoment {
   const MeasurementMoment(this.label);
 
   final String label;
+
+  static MeasurementMoment fromName(String? name) =>
+      MeasurementMoment.values.firstWhere(
+        (m) => m.name == name,
+        orElse: () => MeasurementMoment.fasting,
+      );
 }
 
 /// Une mesure de glycémie, saisie manuellement par le patient.
@@ -34,15 +40,29 @@ class GlucoseReading {
         enteredUnit: unit,
       );
 
+  factory GlucoseReading.fromJson(Map<String, Object?> json) => GlucoseReading(
+        mgPerDl: (json['mgPerDl'] as num).toDouble(),
+        moment: MeasurementMoment.fromName(json['moment'] as String?),
+        takenAt: DateTime.parse(json['takenAt'] as String),
+        enteredUnit: GlucoseUnit.fromName(json['enteredUnit'] as String?),
+      );
+
   /// Valeur canonique : tous les seuils sont comparés en mg/dL.
   final double mgPerDl;
 
   final MeasurementMoment moment;
   final DateTime takenAt;
 
-  /// Unite choisie par le patient, conservée pour réafficher sa saisie.
+  /// Unité choisie par le patient, conservée pour réafficher sa saisie.
   final GlucoseUnit enteredUnit;
 
   String formatted([GlucoseUnit? unit]) =>
       GlucoseUnits.format(mgPerDl, unit ?? enteredUnit);
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'mgPerDl': mgPerDl,
+        'moment': moment.name,
+        'takenAt': takenAt.toIso8601String(),
+        'enteredUnit': enteredUnit.name,
+      };
 }

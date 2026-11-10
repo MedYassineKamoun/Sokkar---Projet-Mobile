@@ -8,6 +8,12 @@ enum DiabetesType {
 
   final String label;
   final String hint;
+
+  static DiabetesType fromName(String? name) =>
+      DiabetesType.values.firstWhere(
+        (t) => t.name == name,
+        orElse: () => DiabetesType.type2,
+      );
 }
 
 enum Treatment {
@@ -19,6 +25,11 @@ enum Treatment {
 
   final String label;
   final String hint;
+
+  static Treatment fromName(String? name) => Treatment.values.firstWhere(
+        (t) => t.name == name,
+        orElse: () => Treatment.none,
+      );
 }
 
 /// Mode d'administration de l'insuline.
@@ -26,7 +37,17 @@ enum Treatment {
 /// Le cahier des charges ne demande jamais la dose, mais la distinction
 /// injections / pompe change le seuil d'hyperglycémie persistante
 /// (300 mg/dL contre 240 mg/dL, section 9).
-enum InsulinDelivery { injections, pump, unknown }
+enum InsulinDelivery {
+  injections,
+  pump,
+  unknown;
+
+  static InsulinDelivery fromName(String? name) =>
+      InsulinDelivery.values.firstWhere(
+        (d) => d.name == name,
+        orElse: () => InsulinDelivery.unknown,
+      );
+}
 
 enum ActivityLevel {
   low('Faible'),
@@ -36,6 +57,15 @@ enum ActivityLevel {
   const ActivityLevel(this.label);
 
   final String label;
+
+  static ActivityLevel? fromName(String? name) {
+    for (final level in ActivityLevel.values) {
+      if (level.name == name) {
+        return level;
+      }
+    }
+    return null;
+  }
 }
 
 /// Profil rempli au questionnaire en 5 écrans (F2).
@@ -51,6 +81,21 @@ class PatientProfile {
     this.activityLevel,
     this.preferredUnit = GlucoseUnit.gPerL,
   });
+
+  factory PatientProfile.fromJson(Map<String, Object?> json) => PatientProfile(
+        diabetesType: DiabetesType.fromName(json['diabetesType'] as String?),
+        age: (json['age'] as num?)?.toInt() ?? 40,
+        weightKg: (json['weightKg'] as num?)?.toDouble() ?? 75,
+        heightCm: (json['heightCm'] as num?)?.toDouble() ?? 170,
+        treatment: Treatment.fromName(json['treatment'] as String?),
+        insulinDelivery:
+            InsulinDelivery.fromName(json['insulinDelivery'] as String?),
+        excludedFoods: (json['excludedFoods'] as List<Object?>? ?? <Object?>[])
+            .map((e) => e.toString())
+            .toList(),
+        activityLevel: ActivityLevel.fromName(json['activityLevel'] as String?),
+        preferredUnit: GlucoseUnit.fromName(json['preferredUnit'] as String?),
+      );
 
   final DiabetesType diabetesType;
   final int age;
@@ -69,13 +114,48 @@ class PatientProfile {
 
   bool get isOnInsulin => treatment == Treatment.insulin;
 
-  /// Contexte envoyé à Gemini via la Cloud Function.
+  PatientProfile copyWith({
+    DiabetesType? diabetesType,
+    int? age,
+    double? weightKg,
+    double? heightCm,
+    Treatment? treatment,
+    InsulinDelivery? insulinDelivery,
+    List<String>? excludedFoods,
+    ActivityLevel? activityLevel,
+    GlucoseUnit? preferredUnit,
+  }) =>
+      PatientProfile(
+        diabetesType: diabetesType ?? this.diabetesType,
+        age: age ?? this.age,
+        weightKg: weightKg ?? this.weightKg,
+        heightCm: heightCm ?? this.heightCm,
+        treatment: treatment ?? this.treatment,
+        insulinDelivery: insulinDelivery ?? this.insulinDelivery,
+        excludedFoods: excludedFoods ?? this.excludedFoods,
+        activityLevel: activityLevel ?? this.activityLevel,
+        preferredUnit: preferredUnit ?? this.preferredUnit,
+      );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'diabetesType': diabetesType.name,
+        'age': age,
+        'weightKg': weightKg,
+        'heightCm': heightCm,
+        'treatment': treatment.name,
+        'insulinDelivery': insulinDelivery.name,
+        'excludedFoods': excludedFoods,
+        'activityLevel': activityLevel?.name,
+        'preferredUnit': preferredUnit.name,
+      };
+
+  /// Contexte envoyé au modèle.
   ///
   /// Le nom et l'e-mail n'y figurent pas et ne doivent jamais y figurer :
-  /// l'identite du patient n'à aucune utilite pour la réponse (section 7).
+  /// l'identité du patient n'a aucune utilité pour la réponse (section 7).
   Map<String, Object?> toAiContext() => <String, Object?>{
         'typeDeDiabete': diabetesType.label,
-        'âge': age,
+        'age': age,
         'poidsKg': weightKg,
         'tailleCm': heightCm,
         'traitement': treatment.label,

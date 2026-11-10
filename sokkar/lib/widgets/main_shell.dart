@@ -38,11 +38,11 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       body: IndexedStack(
         index: _index,
-        children: const <Widget>[
-          HomeScreen(),
-          ChatScreen(),
-          JournalScreen(),
-          ProfileScreen(),
+        children: <Widget>[
+          HomeScreen(onOpenTab: (i) => setState(() => _index = i)),
+          const ChatScreen(),
+          const JournalScreen(),
+          const ProfileScreen(),
         ],
       ),
       floatingActionButton: FloatingActionButton(

@@ -2,19 +2,48 @@ import 'package:flutter/material.dart';
 
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
+import 'data/app_state.dart';
+import 'features/auth/signin_screen.dart';
 import 'features/auth/signup_screen.dart';
+import 'features/onboarding/profile_wizard_screen.dart';
+import 'widgets/main_shell.dart';
 
 class SokkarApp extends StatelessWidget {
-  const SokkarApp({super.key});
+  const SokkarApp({required this.state, super.key});
+
+  final AppState state;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: AppStrings.appName,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      // L'application est en francais uniquement dans le MVP (section 4).
-      home: const SignupScreen(),
+    return AppScope(
+      state: state,
+      child: MaterialApp(
+        title: AppStrings.appName,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        // L'application est en français uniquement dans le MVP (section 4).
+        home: const _Root(),
+      ),
     );
+  }
+}
+
+/// Décide de l'écran de départ selon ce qui est déjà enregistré localement.
+class _Root extends StatelessWidget {
+  const _Root();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    if (!state.hasAccount) {
+      return const SignupScreen();
+    }
+    if (!state.isSignedIn) {
+      return const SigninScreen();
+    }
+    if (!state.hasProfile) {
+      return const ProfileWizardScreen();
+    }
+    return const MainShell();
   }
 }

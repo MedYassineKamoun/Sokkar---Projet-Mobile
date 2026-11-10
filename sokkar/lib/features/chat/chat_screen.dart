@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
+import '../../data/app_state.dart';
 import '../../models/chat_message.dart';
-import '../../services/demo_data.dart';
-import '../../services/safety_rules.dart';
 import '../safety/safety_alert_screen.dart';
 
 /// Écran 04 : chat avec l'agent (F3).
 ///
-/// Le flux reproduit la section 8 du cahier des charges : contrôle de
-/// sécurité d'abord, appel à l'IA seulement si rien n'est détecté.
+/// Le contrôle de sécurité est fait dans `AppState.sendMessage`, avant tout
+/// appel au modèle (section 8). Cet écran ne fait que présenter le résultat.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
 
@@ -20,7 +19,8 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
-  final _messages = <ChatMessage>[];
+  final _scroll = ScrollController();
+  bool _sending = false;
 
   static const _suggestions = <String>[
     'Que puis-je manger ce soir ?',
@@ -31,106 +31,91 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _input.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  void _send(String text) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) {
+  Future<void> _send(String text) async {
+    if (_sending || text.trim().isEmpty) {
       return;
     }
+    final state = AppScope.of(context);
+    final navigator = Navigator.of(context);
 
     setState(() {
-      _messages.add(
-        ChatMessage(
-          role: ChatRole.patient,
-          text: trimmed,
-          sentAt: DateTime.now(),
-        ),
-      );
+      _sending = true;
       _input.clear();
     });
+    _scrollToEnd();
 
-    // 1. Contrôle de sécurité, AVANT tout appel à l'IA.
-    final alert = SafetyRules.check(
-      profile: DemoData.profile,
-      reading: DemoData.latestReading,
-      symptoms: _detectSymptoms(trimmed),
-    );
+    final alert = await state.sendMessage(text);
 
-    if (alert.skipsAi) {
-      Navigator.of(context).push(
+    if (!mounted) {
+      return;
+    }
+    setState(() => _sending = false);
+    _scrollToEnd();
+
+    if (alert != null) {
+      await navigator.push(
         MaterialPageRoute<void>(
           builder: (_) => SafetyAlertScreen(
             alert: alert,
-            reading: DemoData.latestReading,
+            reading: state.latestReading,
           ),
         ),
       );
-      setState(() {
-        _messages.add(
-          ChatMessage(
-            role: ChatRole.agent,
-            text: alert.message,
-            sentAt: DateTime.now(),
-            isSafetyAlert: true,
-          ),
-        );
-      });
-      return;
     }
-
-    // 2. Objectif 2 : appeler la Cloud Function, qui ajoute le contexte du
-    // patient (profil, 7 derniers jours de mesures, 10 derniers messages)
-    // puis interroge Gemini. L'application ne parle jamais à Gemini en direct.
-    setState(() {
-      _messages.add(
-        ChatMessage(
-          role: ChatRole.agent,
-          text: "L'agent n'est pas encore branché. La Cloud Function et "
-              "l'API Gemini arrivent à l'objectif 2.",
-          sentAt: DateTime.now(),
-        ),
-      );
-    });
   }
 
-  /// Repérage très simple de mots-clés, en attendant un vrai formulaire de
-  /// symptômes. Volontairement large : mieux vaut une alerte de trop.
-  List<Symptom> _detectSymptoms(String text) {
-    final lower = text.toLowerCase();
-    return <Symptom>[
-      for (final symptom in Symptom.values)
-        if (lower.contains(symptom.label.toLowerCase().split(' ').first))
-          symptom,
-    ];
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final messages = state.chat;
+
     return SafeArea(
       child: Column(
         children: <Widget>[
           const _ChatHeader(),
           Expanded(
-            child: _messages.isEmpty
+            child: messages.isEmpty
                 ? const _EmptyChat()
                 : ListView.builder(
+                    controller: _scroll,
                     padding: const EdgeInsets.all(16),
-                    itemCount: _messages.length,
-                    itemBuilder: (_, i) => _Bubble(message: _messages[i]),
+                    itemCount: messages.length + (_sending ? 1 : 0),
+                    itemBuilder: (_, i) => i >= messages.length
+                        ? const _Typing()
+                        : _Bubble(message: messages[i]),
                   ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Wrap(
-              spacing: 8,
-              children: <Widget>[
-                for (final s in _suggestions)
-                  ActionChip(label: Text(s), onPressed: () => _send(s)),
-              ],
+          if (messages.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Wrap(
+                spacing: 8,
+                alignment: WrapAlignment.center,
+                children: <Widget>[
+                  for (final s in _suggestions)
+                    ActionChip(
+                      label: Text(s),
+                      onPressed: _sending ? null : () => _send(s),
+                    ),
+                ],
+              ),
             ),
-          ),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
@@ -138,6 +123,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 Expanded(
                   child: TextField(
                     controller: _input,
+                    enabled: !_sending,
                     decoration: const InputDecoration(
                       hintText: 'Écrire à Sokkar...',
                     ),
@@ -146,7 +132,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: () => _send(_input.text),
+                  onPressed: _sending ? null : () => _send(_input.text),
                   style: IconButton.styleFrom(
                     backgroundColor: AppColors.green,
                   ),
@@ -166,7 +152,9 @@ class _ChatHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const profile = DemoData.profile;
+    final state = AppScope.of(context);
+    final profile = state.profile;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Row(
@@ -176,20 +164,38 @@ class _ChatHeader extends StatelessWidget {
             child: Icon(Icons.auto_awesome, color: Colors.white, size: 18),
           ),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                AppStrings.appName,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              Text(
-                '${profile.diabetesType.label} · '
-                '${profile.treatment.label}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(AppStrings.appName,
+                    style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  profile == null
+                      ? AppStrings.tagline
+                      : '${profile.diabetesType.label} · '
+                          '${profile.treatment.label}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
           ),
+          if (!state.usesModel)
+            Tooltip(
+              message: 'Aucune clé Gemini : réponses construites localement.',
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.infoSurface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'mode local',
+                  style: TextStyle(fontSize: 11, color: AppColors.info),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -208,6 +214,33 @@ class _EmptyChat extends StatelessWidget {
           'Posez votre question à Sokkar.\n\n${AppStrings.medicalDisclaimer}',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+    );
+  }
+}
+
+class _Typing extends StatelessWidget {
+  const _Typing();
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: AppColors.green,
+          ),
         ),
       ),
     );
@@ -238,13 +271,48 @@ class _Bubble extends StatelessWidget {
           color: color,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Text(
-          message.text,
-          style: TextStyle(
-            color: isPatient && !message.isSafetyAlert
-                ? Colors.white
-                : AppColors.navy,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (message.isSafetyAlert)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: <Widget>[
+                    Icon(Icons.warning_amber_rounded,
+                        size: 16, color: AppColors.alert),
+                    SizedBox(width: 6),
+                    Text(
+                      'Alerte de sécurité',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.alert,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Text(
+              message.text,
+              style: TextStyle(
+                color: isPatient && !message.isSafetyAlert
+                    ? Colors.white
+                    : AppColors.navy,
+              ),
+            ),
+            if (message.notice != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                message.notice!,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontStyle: FontStyle.italic,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
