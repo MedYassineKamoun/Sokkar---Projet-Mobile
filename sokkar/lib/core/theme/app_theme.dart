@@ -3,6 +3,22 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
 abstract final class AppTheme {
+  /// La police des maquettes.
+  ///
+  /// À citer explicitement dans tout `TextStyle` confié à un `ButtonStyle` :
+  /// ce style-là ne se fond pas dans le style ambiant, il le remplace. Un
+  /// `TextStyle` sans famille y retombe donc sur la police par défaut de la
+  /// plateforme — Roboto sur le web — et le libellé du bouton se retrouve
+  /// dans une autre police que le reste de l'écran.
+  static const fontFamily = 'Poppins';
+
+  /// Le style des libellés de boutons, famille comprise.
+  static TextStyle buttonLabel({double fontSize = 17}) => TextStyle(
+        fontFamily: fontFamily,
+        fontSize: fontSize,
+        fontWeight: FontWeight.w700,
+      );
+
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.green,
@@ -17,7 +33,7 @@ abstract final class AppTheme {
       colorScheme: scheme,
       // Poppins, la police des maquettes : géométrique, bols circulaires,
       // « a » à un seul étage. Embarquée dans assets/fonts.
-      fontFamily: 'Poppins',
+      fontFamily: fontFamily,
       scaffoldBackgroundColor: AppColors.background,
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -36,7 +52,7 @@ abstract final class AppTheme {
           foregroundColor: Colors.white,
           disabledBackgroundColor: const Color(0xFFD5DCE2),
           disabledForegroundColor: const Color(0xFF9AA6B2),
-          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          textStyle: buttonLabel(),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -47,7 +63,7 @@ abstract final class AppTheme {
           minimumSize: const Size.fromHeight(56),
           foregroundColor: AppColors.navy,
           side: const BorderSide(color: AppColors.navy, width: 1.5),
-          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          textStyle: buttonLabel(),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),

@@ -161,5 +161,10 @@ class PatientProfile {
         'traitement': treatment.label,
         'alimentsExclus': excludedFoods,
         'niveauActivite': activityLevel?.label,
+        // Deux informations cliniques, pas d'identité : sous pompe, le
+        // seuil d'hyperglycémie prolongée n'est pas le même, et l'unité
+        // décide de la façon dont le modèle doit parler des chiffres.
+        'administrationInsuline': insulinDelivery.name,
+        'uniteDAffichage': preferredUnit.label,
       };
 }

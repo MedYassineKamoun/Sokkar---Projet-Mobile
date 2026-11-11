@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
 import '../../models/glucose_reading.dart';
 import '../../services/glucose_units.dart';
 import '../../services/safety_rules.dart';
+import '../../widgets/segmented_picker.dart';
 import '../safety/safety_alert_screen.dart';
 
 /// Saisie manuelle d'une glycémie (F8).
@@ -30,6 +32,14 @@ class AddReadingSheet extends StatefulWidget {
 }
 
 class _AddReadingSheetState extends State<AddReadingSheet> {
+  /// L'ordre de la maquette 06 : le g/L d'abord, unité des laboratoires
+  /// tunisiens.
+  static const _unitOrder = <GlucoseUnit>[
+    GlucoseUnit.gPerL,
+    GlucoseUnit.mgPerDl,
+    GlucoseUnit.mmolPerL,
+  ];
+
   final _controller = TextEditingController();
   late GlucoseUnit _unit;
   MeasurementMoment _moment = MeasurementMoment.fasting;
@@ -142,50 +152,133 @@ class _AddReadingSheetState extends State<AddReadingSheet> {
             decoration: InputDecoration(
               hintText: _unit == GlucoseUnit.gPerL ? '1,12' : '112',
               suffixText: _unit.label,
+              // Sans style propre, le suffixe hérite des 32 px de la
+              // valeur et lui dispute l'œil.
+              suffixStyle: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
               errorText: error,
             ),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _save(),
           ),
-          const SizedBox(height: 16),
-          const Text('Unité', style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          SegmentedButton<GlucoseUnit>(
-            segments: <ButtonSegment<GlucoseUnit>>[
-              for (final unit in GlucoseUnit.values)
-                ButtonSegment<GlucoseUnit>(
-                  value: unit,
-                  label: Text(unit.label),
-                ),
-            ],
-            selected: <GlucoseUnit>{_unit},
-            onSelectionChanged: (s) => setState(() => _unit = s.first),
-          ),
-          const SizedBox(height: 16),
-          const Text('Moment', style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            children: <Widget>[
-              for (final moment in MeasurementMoment.values)
-                ChoiceChip(
-                  label: Text(moment.label),
-                  selected: _moment == moment,
-                  selectedColor: AppColors.green,
-                  labelStyle: TextStyle(
-                    color:
-                        _moment == moment ? Colors.white : AppColors.navy,
-                  ),
-                  onSelected: (_) => setState(() => _moment = moment),
-                ),
-            ],
+          const SizedBox(height: 20),
+          const _FieldLabel('Unité'),
+          const SizedBox(height: 8),
+          SegmentedPicker<GlucoseUnit>(
+            values: _unitOrder,
+            labelOf: (u) => u.label,
+            value: _unit,
+            // L'unité est obligatoire : on ne peut pas la retirer, seulement
+            // en choisir une autre.
+            onChanged: (u) => setState(() => _unit = u ?? _unit),
           ),
           const SizedBox(height: 20),
+          const _FieldLabel('Moment'),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              for (var i = 0; i < MeasurementMoment.values.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: _MomentTile(
+                    moment: MeasurementMoment.values[i],
+                    selected: _moment == MeasurementMoment.values[i],
+                    onTap: () => setState(
+                      () => _moment = MeasurementMoment.values[i],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 24),
           FilledButton(
             onPressed: (_value != null && error == null) ? _save : null,
             child: const Text('Enregistrer'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: AppColors.navy,
+        ),
+      );
+}
+
+/// Un moment de mesure : icône au-dessus, libellé en dessous.
+///
+/// Trois cases de même largeur plutôt que des puces qui se replient :
+/// « Après repas » est deux fois plus long que « À jeun », et des puces
+/// ajustées au texte donnent une rangée bancale.
+class _MomentTile extends StatelessWidget {
+  const _MomentTile({
+    required this.moment,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final MeasurementMoment moment;
+  final bool selected;
+  final VoidCallback onTap;
+
+  static IconData _icon(MeasurementMoment moment) => switch (moment) {
+        MeasurementMoment.fasting => LucideIcons.sunrise,
+        MeasurementMoment.beforeMeal => LucideIcons.utensils,
+        MeasurementMoment.afterMeal => LucideIcons.utensilsCrossed,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = selected ? Colors.white : AppColors.navy;
+
+    return Material(
+      color: selected ? AppColors.green : AppColors.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? AppColors.green : AppColors.borderSurface,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(_icon(moment), size: 22, color: foreground),
+              const SizedBox(height: 8),
+              Text(
+                moment.label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  color: foreground,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

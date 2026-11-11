@@ -5,10 +5,12 @@ import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
 import '../../models/patient_profile.dart';
 import '../../services/glucose_units.dart';
+import '../../widgets/segmented_picker.dart';
+import '../../widgets/app_card.dart';
 
-/// Écrans 02à à 02e : questionnaire de profil en 5 etapes (F2).
+/// Écrans 02a à 02e : questionnaire de profil en 5 étapes (F2).
 ///
-/// Le traitement est demande sans jamais la dose : on veut seulement savoir
+/// Le traitement est demandé sans jamais la dose : on veut seulement savoir
 /// si le risque d'hypoglycémie est élevé (section 7).
 class ProfileWizardScreen extends StatefulWidget {
   const ProfileWizardScreen({this.initial, super.key});
@@ -211,11 +213,10 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
         title: 'Quel âge avez-vous ?',
         subtitle: 'Les besoins et les précautions changent avec l’âge.',
         children: <Widget>[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: <Widget>[
+          AppCard(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: <Widget>[
                   Text(
                     '$_age',
                     style: const TextStyle(
@@ -225,16 +226,15 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
                     ),
                   ),
                   const Text('ans'),
-                  Slider(
-                    value: _age.toDouble(),
-                    min: 18,
-                    max: 100,
-                    divisions: 82,
-                    activeColor: AppColors.green,
-                    onChanged: (v) => setState(() => _age = v.round()),
-                  ),
-                ],
-              ),
+                Slider(
+                  value: _age.toDouble(),
+                  min: 18,
+                  max: 100,
+                  divisions: 82,
+                  activeColor: AppColors.green,
+                  onChanged: (v) => setState(() => _age = v.round()),
+                ),
+              ],
             ),
           ),
         ],
@@ -329,26 +329,36 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 24),
-          const Text(
-            "Niveau d'activité (facultatif)",
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          SegmentedButton<ActivityLevel>(
-            segments: <ButtonSegment<ActivityLevel>>[
-              for (final level in ActivityLevel.values)
-                ButtonSegment<ActivityLevel>(
-                  value: level,
-                  label: Text(level.label),
+          const SizedBox(height: 28),
+          // « facultatif » est une précision, pas un titre : elle reste dans
+          // la même ligne mais pas dans la même graisse.
+          const Text.rich(
+            TextSpan(
+              children: <InlineSpan>[
+                TextSpan(
+                  text: "Niveau d'activité",
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
+                  ),
                 ),
-            ],
-            selected: <ActivityLevel>{
-              if (_activityLevel != null) _activityLevel!,
-            },
-            emptySelectionAllowed: true,
-            onSelectionChanged: (s) =>
-                setState(() => _activityLevel = s.isEmpty ? null : s.first),
+                TextSpan(
+                  text: ' (facultatif)',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          SegmentedPicker<ActivityLevel>(
+            values: ActivityLevel.values,
+            labelOf: (level) => level.label,
+            value: _activityLevel,
+            onChanged: (level) => setState(() => _activityLevel = level),
           ),
         ],
       );
@@ -482,11 +492,10 @@ class _NumberCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-        child: Column(
-          children: <Widget>[
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      child: Column(
+        children: <Widget>[
             Text(label, style: Theme.of(context).textTheme.bodySmall),
             Text(
               value.round().toString(),
@@ -497,15 +506,14 @@ class _NumberCard extends StatelessWidget {
               ),
             ),
             Text(unit, style: Theme.of(context).textTheme.bodySmall),
-            Slider(
-              value: value,
-              min: min,
-              max: max,
-              activeColor: AppColors.green,
-              onChanged: onChanged,
-            ),
-          ],
-        ),
+          Slider(
+            value: value,
+            min: min,
+            max: max,
+            activeColor: AppColors.green,
+            onChanged: onChanged,
+          ),
+        ],
       ),
     );
   }

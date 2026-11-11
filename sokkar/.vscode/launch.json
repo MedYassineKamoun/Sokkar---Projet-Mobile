@@ -5,22 +5,25 @@
       "name": "Sokkar sur Chrome",
       "request": "launch",
       "type": "dart",
-      "deviceId": "chrome"
-    },
-    {
-      "name": "Sokkar sur Chrome (avec clé Gemini)",
-      "request": "launch",
-      "type": "dart",
       "deviceId": "chrome",
       "toolArgs": [
-        "--dart-define=GEMINI_API_KEY=mettez_votre_cle_ici"
+        "--dart-define-from-file=dart_define.json"
       ]
+    },
+    {
+      "name": "Sokkar sur Chrome (sans clé, repli local)",
+      "request": "launch",
+      "type": "dart",
+      "deviceId": "chrome"
     },
     {
       "name": "Sokkar sur Android",
       "request": "launch",
       "type": "dart",
-      "deviceId": "android"
+      "deviceId": "android",
+      "toolArgs": [
+        "--dart-define-from-file=dart_define.json"
+      ]
     }
   ]
 }

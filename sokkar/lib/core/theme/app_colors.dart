@@ -23,6 +23,12 @@ abstract final class AppColors {
   /// Vert du texte secondaire sur fond sombre.
   static const greenOnNavy = Color(0xFF7FD2B4);
 
+  /// Barres des jours passés dans le graphique d'activité (maquette 06c).
+  static const greenBar = Color(0xFF5FC4A9);
+
+  /// Barre d'un jour sans activité : présente, mais presque effacée.
+  static const greenBarEmpty = Color(0xFFC7EAE1);
+
   /// Fonds.
   static const background = Color(0xFFF4FAF7);
   static const surface = Color(0xFFFFFFFF);
@@ -30,8 +36,16 @@ abstract final class AppColors {
   /// Bordure des champs de saisie.
   static const border = Color(0xFFE4E9EE);
 
+  /// Bordure discrète des conteneurs blancs posés sur le fond menthe : elle
+  /// tire légèrement sur le vert, là où `border` est franchement grise.
+  static const borderSurface = Color(0xFFD5E0DA);
+
   /// Alerte de sécurité (écran 07).
   static const alert = Color(0xFFB8483C);
+
+  /// Corail des points hors zone de suivi dans la courbe (maquette 06a) :
+  /// il signale sans crier, là où `alert` sert aux vraies alertes.
+  static const alertSoft = Color(0xFFF77F6E);
   static const alertSurface = Color(0xFFFDE3DE);
 
   /// Pastille des repas dans le résumé du jour.

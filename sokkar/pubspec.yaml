@@ -30,6 +30,10 @@ dependencies:
 
   # Jeu d'icônes des maquettes : traits fins et bouts arrondis.
   lucide_icons_flutter: ^3.0.0
+  drift: ^2.35.4
+  drift_flutter: ^0.3.1
+  sqlite3_flutter_libs: ^0.6.0+eol
+  sqlite3: ^3.9.1
 
   # --- Plus tard ---
   # mobile_scanner: ^5.2.3   # camera pour le code-barres (F5)
@@ -41,6 +45,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  drift_dev: ^2.35.3
+  build_runner: ^2.17.1
 
 flutter:
   uses-material-design: true

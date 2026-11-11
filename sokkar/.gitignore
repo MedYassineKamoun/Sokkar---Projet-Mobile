@@ -17,8 +17,12 @@ android/local.properties
 ios/Pods/
 ios/.symlinks/
 
-# Firebase : ne jamais versionner les cles
+# Ne jamais versionner les cles
 firebase_options.dart
 google-services.json
 GoogleService-Info.plist
 .env
+
+# La cle Gemini vit ici, en local. Le modele a cote
+# (dart_define.example.json) est suivi, celui-ci jamais.
+dart_define.json

@@ -7,6 +7,7 @@ import '../../data/app_state.dart';
 import '../../models/patient_profile.dart';
 import '../../widgets/sokkar_logo.dart';
 import '../onboarding/profile_wizard_screen.dart';
+import '../../core/theme/app_shadows.dart';
 
 /// Écran 08 : mon profil. Toutes les réponses du questionnaire restent
 /// modifiables (F2).
@@ -210,6 +211,7 @@ class _Card extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
+        boxShadow: AppShadows.card,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(children: children),

@@ -10,67 +10,91 @@ import '../services/agent_service.dart';
 import '../services/gemini_agent.dart';
 import '../services/glucose_units.dart';
 import '../services/safety_rules.dart';
+import 'database.dart';
 import 'food_repository.dart';
 import 'local_store.dart';
+import 'migration.dart';
+import 'repository.dart';
 
-/// État de l'application, entièrement local.
+/// État de l'application.
 ///
-/// Remplace ce que Firestore aurait fait : une source unique de vérité, que
-/// les écrans écoutent et qui écrit sur l'appareil à chaque changement.
+/// Source unique de vérité que les écrans écoutent. Les données du patient
+/// vivent dans SQLite ; `shared_preferences` ne garde plus que les
+/// préférences d'affichage, ce qui est sa place.
 class AppState extends ChangeNotifier {
-  AppState._(this._store, this._foods, this._agent);
+  AppState._(this._store, this._repository, this._foods, this._agent);
 
   final LocalStore _store;
+  final SokkarRepository _repository;
   final FoodRepository _foods;
   final SokkarAgent _agent;
 
+  int? _accountId;
   Account? _account;
   PatientProfile? _profile;
   List<GlucoseReading> _readings = <GlucoseReading>[];
   List<Meal> _meals = <Meal>[];
   List<Activity> _activities = <Activity>[];
+
+  List<ConversationSummary> _conversations = <ConversationSummary>[];
+  int? _conversationId;
   List<ChatMessage> _chat = <ChatMessage>[];
+
   bool _remindersEnabled = false;
   bool _signedIn = false;
 
   static Future<AppState> load() async {
     final store = await LocalStore.open();
+    final repository = SokkarRepository(SokkarDatabase());
     final foods = await FoodRepository.load();
-    final state = AppState._(store, foods, SokkarAgent());
-    state._restore();
+    final state = AppState._(store, repository, foods, SokkarAgent());
+
+    // Reprise des données de l'ancienne version, une seule fois.
+    await LegacyMigration.run(store, repository);
+    await state._restore();
     return state;
   }
 
-  void _restore() {
-    final account = _store.readObject(LocalStore.keyAccount);
-    if (account != null) {
-      _account = Account.fromJson(account);
+  /// Pour les tests : un état sur une base fournie, sans reprise.
+  @visibleForTesting
+  static Future<AppState> forTesting({
+    required LocalStore store,
+    required SokkarRepository repository,
+    required FoodRepository foods,
+    SokkarAgent? agent,
+  }) async {
+    final state = AppState._(
+      store,
+      repository,
+      foods,
+      agent ?? SokkarAgent(),
+    );
+    await state._restore();
+    return state;
+  }
+
+  Future<void> _restore() async {
+    _accountId = await _repository.accountId();
+    _account = await _repository.loadAccount();
+
+    final id = _accountId;
+    if (id != null) {
+      _profile = await _repository.loadProfile(id);
+      _readings = await _repository.loadReadings(id);
+      _meals = await _repository.loadMeals(id);
+      _activities = await _repository.loadActivities(id);
+      _conversations = await _repository.loadConversations(id);
+      // On rouvre la dernière conversation : c'est celle que le patient
+      // vient de quitter.
+      if (_conversations.isNotEmpty) {
+        await _openConversation(_conversations.first.id, notify: false);
+      }
     }
-    final profile = _store.readObject(LocalStore.keyProfile);
-    if (profile != null) {
-      _profile = PatientProfile.fromJson(profile);
-    }
-    _readings = _store
-        .readList(LocalStore.keyReadings)
-        .map(GlucoseReading.fromJson)
-        .toList()
-      ..sort((a, b) => b.takenAt.compareTo(a.takenAt));
-    _meals = _store.readList(LocalStore.keyMeals).map(Meal.fromJson).toList()
-      ..sort((a, b) => b.eatenAt.compareTo(a.eatenAt));
-    _activities = _store
-        .readList(LocalStore.keyActivities)
-        .map(Activity.fromJson)
-        .toList()
-      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    _chat =
-        _store.readList(LocalStore.keyChat).map(ChatMessage.fromJson).toList();
 
     final settings = _store.readObject(LocalStore.keySettings);
     _remindersEnabled = settings?['rappels'] as bool? ?? false;
-
-    // La session reste ouverte tant que le patient ne se déconnecte pas :
-    // l'écran de connexion viendra avec le reste des écrans.
     _signedIn = _account != null;
+    notifyListeners();
   }
 
   // --- Lecture ---
@@ -89,7 +113,28 @@ class AppState extends ChangeNotifier {
       );
   List<Meal> get meals => List<Meal>.unmodifiable(_meals);
   List<Activity> get activities => List<Activity>.unmodifiable(_activities);
+
+  /// Les messages de la conversation ouverte.
   List<ChatMessage> get chat => List<ChatMessage>.unmodifiable(_chat);
+
+  /// Toutes les conversations, la plus récente d'abord.
+  List<ConversationSummary> get conversations =>
+      List<ConversationSummary>.unmodifiable(_conversations);
+
+  int? get currentConversationId => _conversationId;
+
+  ConversationSummary? get currentConversation {
+    final id = _conversationId;
+    if (id == null) {
+      return null;
+    }
+    for (final c in _conversations) {
+      if (c.id == id) {
+        return c;
+      }
+    }
+    return null;
+  }
 
   GlucoseUnit get unit => _profile?.preferredUnit ?? GlucoseUnit.gPerL;
 
@@ -131,13 +176,14 @@ class AppState extends ChangeNotifier {
     required String email,
     required String password,
   }) async {
-    _account = Account.create(
+    final account = Account.create(
       email: email,
       password: password,
       consentGivenAt: DateTime.now(),
     );
+    _accountId = await _repository.saveAccount(account);
+    _account = account;
     _signedIn = true;
-    await _store.write(LocalStore.keyAccount, _account!.toJson());
     notifyListeners();
   }
 
@@ -167,8 +213,12 @@ class AppState extends ChangeNotifier {
   // --- Profil (F2) ---
 
   Future<void> saveProfile(PatientProfile profile) async {
+    final id = _accountId;
+    if (id == null) {
+      return;
+    }
+    await _repository.saveProfile(id, profile);
     _profile = profile;
-    await _store.write(LocalStore.keyProfile, profile.toJson());
     notifyListeners();
   }
 
@@ -180,6 +230,8 @@ class AppState extends ChangeNotifier {
     await saveProfile(profile.copyWith(preferredUnit: unit));
   }
 
+  /// Préférence d'affichage, pas une donnée de santé : elle reste dans
+  /// `shared_preferences`.
   Future<void> setReminders({required bool enabled}) async {
     _remindersEnabled = enabled;
     await _store.write(
@@ -192,56 +244,110 @@ class AppState extends ChangeNotifier {
   // --- Journal (F8, F9, F4) ---
 
   Future<void> addReading(GlucoseReading reading) async {
-    _readings = <GlucoseReading>[reading, ..._readings]
+    final id = _accountId;
+    if (id == null) {
+      return;
+    }
+    final enregistree = await _repository.addReading(id, reading);
+    _readings = <GlucoseReading>[enregistree, ..._readings]
       ..sort((a, b) => b.takenAt.compareTo(a.takenAt));
-    await _persistReadings();
     notifyListeners();
   }
 
   Future<void> removeReading(GlucoseReading reading) async {
-    _readings = _readings.where((r) => r != reading).toList();
-    await _persistReadings();
+    final rowId = reading.id;
+    if (rowId == null) {
+      return;
+    }
+    await _repository.removeReading(rowId);
+    _readings = _readings.where((r) => r.id != rowId).toList();
     notifyListeners();
   }
 
   Future<void> addMeal(Meal meal) async {
-    _meals = <Meal>[meal, ..._meals]
+    final id = _accountId;
+    if (id == null) {
+      return;
+    }
+    final enregistre = await _repository.addMeal(id, meal);
+    _meals = <Meal>[enregistre, ..._meals]
       ..sort((a, b) => b.eatenAt.compareTo(a.eatenAt));
-    await _store.write(
-      LocalStore.keyMeals,
-      _meals.map((m) => m.toJson()).toList(),
-    );
     notifyListeners();
   }
 
   /// Corriger une estimation, comme le prévoit F4.
   Future<void> updateMealCarbs(Meal meal, double carbsG) async {
-    final index = _meals.indexOf(meal);
-    if (index == -1) {
+    final rowId = meal.id;
+    if (rowId == null) {
       return;
     }
-    _meals[index] = meal.copyWith(estimatedCarbsG: carbsG);
-    await _store.write(
-      LocalStore.keyMeals,
-      _meals.map((m) => m.toJson()).toList(),
-    );
+    await _repository.updateMealCarbs(rowId, carbsG);
+    _meals = _meals
+        .map((m) => m.id == rowId ? m.copyWith(estimatedCarbsG: carbsG) : m)
+        .toList();
     notifyListeners();
   }
 
   Future<void> addActivity(Activity activity) async {
+    final id = _accountId;
+    if (id == null) {
+      return;
+    }
+    await _repository.addActivity(id, activity);
     _activities = <Activity>[activity, ..._activities]
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    await _store.write(
-      LocalStore.keyActivities,
-      _activities.map((a) => a.toJson()).toList(),
-    );
     notifyListeners();
   }
 
-  Future<void> _persistReadings() => _store.write(
-        LocalStore.keyReadings,
-        _readings.map((r) => r.toJson()).toList(),
-      );
+  // --- Conversations (F3) ---
+
+  /// Ouvre une conversation et charge ses messages.
+  Future<void> openConversation(int id) => _openConversation(id);
+
+  Future<void> _openConversation(int id, {bool notify = true}) async {
+    _conversationId = id;
+    _chat = await _repository.loadMessages(id);
+    if (notify) {
+      notifyListeners();
+    }
+  }
+
+  /// Prépare une nouvelle conversation.
+  ///
+  /// Rien n'est écrit tout de suite : une conversation sans message n'a
+  /// aucun intérêt et encombrerait la liste. Elle naît au premier message.
+  void startNewConversation() {
+    _conversationId = null;
+    _chat = <ChatMessage>[];
+    notifyListeners();
+  }
+
+  Future<void> renameConversation(int id, String title) async {
+    final propre = title.trim();
+    if (propre.isEmpty) {
+      return;
+    }
+    await _repository.renameConversation(id, propre);
+    await _reloadConversations();
+  }
+
+  Future<void> deleteConversation(int id) async {
+    await _repository.deleteConversation(id);
+    if (_conversationId == id) {
+      _conversationId = null;
+      _chat = <ChatMessage>[];
+    }
+    await _reloadConversations();
+  }
+
+  Future<void> _reloadConversations() async {
+    final id = _accountId;
+    if (id == null) {
+      return;
+    }
+    _conversations = await _repository.loadConversations(id);
+    notifyListeners();
+  }
 
   // --- Chat (F3) ---
 
@@ -251,10 +357,17 @@ class AppState extends ChangeNotifier {
   /// aucune requête n'est envoyée au modèle (section 8).
   Future<SafetyAlert?> sendMessage(String text) async {
     final profile = _profile;
+    final accountId = _accountId;
     final trimmed = text.trim();
-    if (profile == null || trimmed.isEmpty) {
+    if (profile == null || accountId == null || trimmed.isEmpty) {
       return null;
     }
+
+    // La conversation naît ici, nommée d'après la question posée.
+    _conversationId ??= await _repository.createConversation(
+      accountId,
+      title: LegacyMigration.shortTitle(trimmed),
+    );
 
     await _appendChat(
       ChatMessage(
@@ -289,9 +402,7 @@ class AppState extends ChangeNotifier {
         readings: readingsLast7Days,
         meals: _meals.take(5).toList(),
         activities: _activities.take(5).toList(),
-        history: _chat.length <= 10
-            ? _chat
-            : _chat.sublist(_chat.length - 10),
+        history: conversationMemory(_chat),
         foods: _foods,
       ),
     );
@@ -319,18 +430,40 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  Future<void> _appendChat(ChatMessage message) async {
-    _chat = <ChatMessage>[..._chat, message];
-    // On garde les 100 derniers messages : au-delà, le stockage local gonfle
-    // pour rien.
-    if (_chat.length > 100) {
-      _chat = _chat.sublist(_chat.length - 100);
+  /// Ce que l'agent reçoit de la conversation en cours.
+  ///
+  /// Toute la conversation, et non plus les dix derniers messages : sans
+  /// cela l'agent oubliait ce qu'on venait de lui dire. Mais la facture
+  /// grandit à chaque tour, puisque l'historique est renvoyé en entier à
+  /// chaque question. On s'arrête donc à [memoryBudget] caractères, en
+  /// gardant les messages les plus récents et toujours des messages
+  /// entiers — une phrase coupée en deux désoriente le modèle plus qu'elle
+  /// ne l'aide.
+  @visibleForTesting
+  static const memoryBudget = 24000;
+
+  @visibleForTesting
+  static List<ChatMessage> conversationMemory(List<ChatMessage> messages) {
+    var total = 0;
+    final gardes = <ChatMessage>[];
+    for (final message in messages.reversed) {
+      total += message.text.length;
+      if (total > memoryBudget && gardes.isNotEmpty) {
+        break;
+      }
+      gardes.add(message);
     }
-    await _store.write(
-      LocalStore.keyChat,
-      _chat.map((m) => m.toJson()).toList(),
-    );
-    notifyListeners();
+    return gardes.reversed.toList();
+  }
+
+  Future<void> _appendChat(ChatMessage message) async {
+    final conversationId = _conversationId;
+    if (conversationId == null) {
+      return;
+    }
+    await _repository.addMessage(conversationId, message);
+    _chat = <ChatMessage>[..._chat, message];
+    await _reloadConversations();
   }
 
   /// Repérage de mots-clés de symptômes, volontairement large : mieux vaut
@@ -372,13 +505,20 @@ class AppState extends ChangeNotifier {
   };
 
   /// Efface toutes les données locales du patient.
+  ///
+  /// Une seule ligne suffit en base : les clés étrangères en cascade
+  /// emportent profil, journal, conversations et messages.
   Future<void> eraseEverything() async {
+    await _repository.eraseEverything();
     await _store.clearAll();
+    _accountId = null;
     _account = null;
     _profile = null;
     _readings = <GlucoseReading>[];
     _meals = <Meal>[];
     _activities = <Activity>[];
+    _conversations = <ConversationSummary>[];
+    _conversationId = null;
     _chat = <ChatMessage>[];
     _remindersEnabled = false;
     _signedIn = false;

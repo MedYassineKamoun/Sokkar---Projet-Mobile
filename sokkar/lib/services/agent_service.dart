@@ -26,7 +26,9 @@ class AgentContext {
   final List<Meal> meals;
   final List<Activity> activities;
 
-  /// Les 10 derniers messages de la conversation.
+  /// La conversation en cours, du plus ancien au plus récent. C'est la
+  /// mémoire de l'agent : il doit pouvoir s'y référer, pas seulement voir
+  /// les derniers échanges.
   final List<ChatMessage> history;
 
   final FoodRepository? foods;
@@ -70,26 +72,6 @@ class AgentReply {
 abstract interface class AgentService {
   Future<AgentReply> ask(String question, AgentContext context);
 }
-
-/// Consigne système de l'agent (section 8 du cahier des charges).
-///
-/// Elle est partagée par le modèle et par le repli local : les deux doivent
-/// respecter les mêmes interdits.
-const agentSystemPrompt = '''
-Tu es Sokkar, un assistant pour les patients diabétiques de type 1 et 2.
-
-Règles absolues :
-- Tu conseilles sur l'alimentation et l'activité physique. Tu ne donnes
-  JAMAIS de dose d'insuline et tu ne modifies JAMAIS un traitement.
-- Tu adaptes ta prudence au type de diabète et au traitement. Sous insuline,
-  tu es plus prudent avant un effort.
-- Quand tu estimes les glucides d'un repas, tu précises que c'est approximatif.
-- Tu réponds en français, en phrases courtes et concrètes.
-- Hors sujet ou question médicale grave : tu renvoies vers un médecin.
-- Tu ne proposes jamais un aliment listé comme exclu ou allergène.
-- Tu rappelles que tu ne remplaces pas le médecin quand la question touche à
-  la santé.
-''';
 
 /// Agent de repli, sans réseau ni modèle.
 ///
