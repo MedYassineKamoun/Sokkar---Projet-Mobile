@@ -23,6 +23,7 @@ class GlucoseReading {
     required this.mgPerDl,
     required this.moment,
     required this.takenAt,
+    this.id,
     this.enteredUnit = GlucoseUnit.gPerL,
   });
 
@@ -46,6 +47,10 @@ class GlucoseReading {
         takenAt: DateTime.parse(json['takenAt'] as String),
         enteredUnit: GlucoseUnit.fromName(json['enteredUnit'] as String?),
       );
+
+  /// Identifiant de la ligne en base. Nul tant que la mesure n'a pas été
+  /// enregistrée : c'est SQLite qui l'attribue.
+  final int? id;
 
   /// Valeur canonique : tous les seuils sont comparés en mg/dL.
   final double mgPerDl;

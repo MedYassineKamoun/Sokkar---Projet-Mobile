@@ -84,24 +84,143 @@ avec des chiffres estimés de tête.
 
 ## Clé Gemini
 
-La clé n'est **jamais** écrite dans un fichier du dépôt. Elle est injectée au
-lancement :
+La clé n'est **jamais** écrite dans un fichier suivi par git.
+
+Copiez le modèle une fois pour toutes, puis mettez votre clé dedans :
+
+```bash
+cp dart_define.example.json dart_define.json
+```
+
+`dart_define.json` est dans le `.gitignore`. Le modèle à côté,
+`dart_define.example.json`, est suivi et reste vide : c'est lui qui dit aux
+autres quoi remplir.
+
+Ensuite, **F5 dans VS Code** suffit : la configuration « Sokkar sur Chrome »
+lit ce fichier. En ligne de commande :
+
+```bash
+flutter run -d chrome --dart-define-from-file=dart_define.json
+```
+
+Le fichier accepte aussi `GEMINI_MODEL` et `GEMINI_JSON`.
+
+### Le nom du modèle vieillit vite
+
+Vérifié avec une vraie clé : **`gemini-2.5-flash` n'est plus servi aux clés
+récentes**, l'API répond 404 en nommant un remplaçant. Le défaut est donc
+`gemini-3.5-flash`, qui répond aujourd'hui.
+
+Les modèles les plus demandés renvoient par ailleurs des 503 « forte
+demande » par intermittence. L'application relance deux fois avant de
+basculer sur le repli local ; si cela persiste, changez de modèle.
+
+Pour voir ce que votre clé accepte :
+
+```bash
+curl -s -H "x-goog-api-key: $VOTRE_CLE" "https://generativelanguage.googleapis.com/v1beta/models" | grep '"name"'
+```
+
+Une clé peut toujours être passée directement, par exemple pour un essai
+ponctuel — elle sera visible dans l'historique du terminal :
 
 ```bash
 flutter run -d chrome --dart-define=GEMINI_API_KEY=votre_cle
-```
-
-Si le nom du modèle change côté Google :
-
-```bash
-flutter run -d chrome --dart-define=GEMINI_API_KEY=votre_cle --dart-define=GEMINI_MODEL=gemini-2.5-flash
 ```
 
 **Sans clé, l'application fonctionne quand même.** `SokkarAgent` bascule sur
 `LocalAgent`, qui répond à partir du profil, des mesures et de la base
 d'aliments, et affiche la raison du repli sous la réponse. Le développement
 ne dépend donc pas d'une clé. Le repli prend aussi le relais si l'appel
-échoue.
+échoue, si le modèle refuse de répondre, ou si la réponse est vide.
+
+### Ce que le modèle reçoit
+
+Trois choses, et rien d'autre :
+
+1. La **consigne système**, dans `lib/services/agent_prompt.dart`. Elle n'y
+   est pas par hasard : les consignes données à un modèle sont de la
+   spécification, pas de l'implémentation. Elles doivent pouvoir être
+   relues par quelqu'un qui ne lit pas le Dart — et **revues par un
+   soignant avant tout usage réel**.
+2. Le **profil clinique** : type, âge, poids, taille, traitement, mode
+   d'administration de l'insuline, aliments exclus, unité d'affichage. Ni
+   nom ni e-mail : `PatientProfile.toAiContext()` ne les expose pas, et un
+   test le vérifie.
+3. Les **mesures, repas et activités récents**, plus les dix derniers
+   messages.
+
+### Ce que le modèle rend
+
+Une réponse **structurée** (`responseSchema`), pas un paragraphe : le texte
+montré au patient d'un côté, l'estimation de glucides et le repas décrit de
+l'autre. C'est ce qui permet d'inscrire au journal un repas raconté dans le
+chat (F4). Si le modèle rend du texte libre malgré tout, ce texte est
+affiché tel quel : on perd l'inscription au journal, pas la réponse.
+
+Si le modèle choisi refuse le schéma :
+
+```bash
+flutter run -d chrome --dart-define=GEMINI_API_KEY=votre_cle --dart-define=GEMINI_JSON=false
+```
+
+### Ce que le modèle ne décide pas
+
+Les règles de sécurité (F7) sont évaluées **avant** l'appel, par du code, et
+une alerte court-circuite le modèle. La consigne le lui dit explicitement :
+il ne refait pas ce tri et ne le contredit pas. Un modèle qui se trompe ne
+doit pas pouvoir transformer une hypoglycémie en conseil rassurant.
+
+## Base de données
+
+Tout est dans **SQLite**, sur l'appareil, via `drift`. Le schéma est dans
+[`lib/data/database.dart`](lib/data/database.dart) ; `lib/data/repository.dart`
+est le seul fichier qui traduit entre les lignes de la base et les modèles
+de l'application. Les écrans ne voient jamais une ligne.
+
+| Table | Rôle |
+|---|---|
+| `accounts` | identité : e-mail, empreinte du mot de passe, consentement |
+| `profiles` | profil clinique, séparé parce qu'il change souvent |
+| `glucose_readings`, `meals`, `activities` | le journal |
+| `conversations` | titre, dates — **pas** les messages |
+| `messages` | un message, rattaché à sa conversation |
+
+### Pourquoi deux tables pour le chat
+
+1. Afficher la liste des conversations ne doit charger **aucun** message.
+2. Un message qui arrive ne doit pas réécrire la conversation entière.
+3. `conversations.updated_at` trie la liste. Sans lui, il faudrait un
+   `MAX(sent_at)` par conversation affichée.
+
+Deux détails qui mordent :
+
+- L'index est `(conversation_id, sent_at, id)`. Une question et sa réponse
+  peuvent tomber sur la même seconde ; sans l'`id` en second critère, elles
+  s'inversent à l'affichage.
+- `PRAGMA foreign_keys = ON` à chaque ouverture. SQLite n'applique pas les
+  clés étrangères par défaut : sans cela, `ON DELETE CASCADE` ne fait rien,
+  et « effacer mes données » laisserait tout en place.
+
+### Sur le web
+
+SQLite tourne dans le fil principal, avec IndexedDB comme système de
+fichiers (`lib/data/db_executor_web.dart`). Le mode recommandé par drift
+passe par un *shared worker* et exige `SharedArrayBuffer`, donc des en-têtes
+d'isolation d'origine côté serveur : trop fragile pour un banc d'essai.
+
+**`web/sqlite3.wasm` (732 Ko) doit être livré avec la version web.** Sur
+Android, rien de tout cela : SQLite est natif.
+
+### Reprise des anciennes données
+
+La version précédente écrivait sept blocs JSON dans `shared_preferences`.
+`lib/data/migration.dart` les recopie une fois, puis pose un drapeau. Les
+anciennes clés ne sont pas effacées : tant que la reprise n'a pas fait ses
+preuves sur de vrais appareils, les jeter serait un pari sans filet.
+
+`shared_preferences` ne garde plus que les préférences d'affichage — c'est
+sa place.
 
 ## Base d'aliments
 

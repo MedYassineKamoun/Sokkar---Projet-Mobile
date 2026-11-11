@@ -11,6 +11,7 @@ import '../../services/safety_rules.dart';
 import '../../widgets/sokkar_logo.dart';
 import '../journal/add_reading_sheet.dart';
 import '../scan/scan_screen.dart';
+import '../../core/theme/app_shadows.dart';
 
 /// Écran 03 : accueil. Dernière glycémie, résumé du jour et deux raccourcis.
 class HomeScreen extends StatelessWidget {
@@ -35,16 +36,8 @@ class HomeScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text('Bonjour \u{1F44B}',
-                      style: Theme.of(context).textTheme.bodySmall),
-                  const SizedBox(height: 2),
-                  Text('Votre journée',
-                      style: Theme.of(context).textTheme.headlineMedium),
-                ],
-              ),
+              Text('Votre journée',
+                  style: Theme.of(context).textTheme.headlineMedium),
               const SokkarLogoAvatar(radius: 24),
             ],
           ),
@@ -145,6 +138,7 @@ class _LatestReadingCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: risky ? AppColors.alert : AppColors.navy,
           borderRadius: BorderRadius.circular(24),
+          boxShadow: AppShadows.card,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,6 +321,7 @@ class _EmptyReadingCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.navy,
         borderRadius: BorderRadius.circular(24),
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -385,6 +380,7 @@ class _SummaryTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
+          boxShadow: AppShadows.card,
         ),
         child: Column(
           children: <Widget>[

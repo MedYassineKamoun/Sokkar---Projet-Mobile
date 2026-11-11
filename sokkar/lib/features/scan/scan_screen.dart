@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/app_state.dart';
 import '../../data/food_repository.dart';
 import '../../models/food_product.dart';
@@ -561,10 +562,7 @@ class _ProductSheet extends StatelessWidget {
                   onPressed: onRescan,
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
-                    textStyle: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    textStyle: AppTheme.buttonLabel(fontSize: 15),
                   ),
                   child: const Text('Rescanner'),
                 ),
@@ -575,10 +573,7 @@ class _ProductSheet extends StatelessWidget {
                   onPressed: onAdd,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
-                    textStyle: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    textStyle: AppTheme.buttonLabel(fontSize: 15),
                   ),
                   child: const Text('Ajouter au journal'),
                 ),

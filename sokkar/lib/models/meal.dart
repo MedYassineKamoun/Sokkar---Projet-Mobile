@@ -3,6 +3,7 @@ class Meal {
   const Meal({
     required this.description,
     required this.eatenAt,
+    this.id,
     this.label,
     this.estimatedCarbsG,
   });
@@ -13,6 +14,11 @@ class Meal {
         label: json['label'] as String?,
         estimatedCarbsG: (json['estimatedCarbsG'] as num?)?.toDouble(),
       );
+
+
+  /// Identifiant de la ligne en base. Nul tant que le repas n'a pas été
+  /// enregistré : c'est SQLite qui l'attribue.
+  final int? id;
 
   /// Texte libre du patient, par exemple « couscous aux légumes, un verre d'eau ».
   final String description;
@@ -28,7 +34,8 @@ class Meal {
 
   bool get isEstimated => estimatedCarbsG != null;
 
-  Meal copyWith({double? estimatedCarbsG, String? label}) => Meal(
+  Meal copyWith({int? id, double? estimatedCarbsG, String? label}) => Meal(
+        id: id ?? this.id,
         description: description,
         eatenAt: eatenAt,
         label: label ?? this.label,

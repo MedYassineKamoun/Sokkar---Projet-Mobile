@@ -1,13 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_shadows.dart';
 import '../../data/app_state.dart';
 import '../../models/chat_message.dart';
-import '../../models/patient_profile.dart';
 import '../../widgets/sokkar_logo.dart';
 import '../safety/safety_alert_screen.dart';
+import 'conversations_sheet.dart';
 
 /// Écran 04 : chat avec l'agent (F3).
 ///
@@ -99,7 +102,6 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final messages = state.chat;
-    final profile = state.profile;
 
     return SafeArea(
       child: Column(
@@ -110,8 +112,7 @@ class _ChatScreenState extends State<ChatScreen> {
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               children: <Widget>[
-                if (profile != null) _ProfileChip(profile: profile),
-                if (messages.isEmpty) const _EmptyChat(),
+                if (messages.isEmpty) _WelcomeChat(onPick: _prefill),
                 for (final message in messages) _Bubble(message: message),
                 if (_sending) const _Typing(),
               ],
@@ -234,6 +235,19 @@ class _ChatHeader extends StatelessWidget {
               ],
             ),
           ),
+          IconButton(
+            tooltip: 'Mes conversations',
+            onPressed: () => ConversationsSheet.show(context),
+            icon: const Icon(
+              LucideIcons.messagesSquare,
+              color: AppColors.navy,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Nouvelle conversation',
+            onPressed: () => AppScope.of(context).startNewConversation(),
+            icon: const Icon(LucideIcons.squarePen, color: AppColors.navy),
+          ),
         ],
       ),
     );
@@ -241,57 +255,154 @@ class _ChatHeader extends StatelessWidget {
 }
 
 /// Puce verte qui rappelle sur quoi l'agent se base.
-class _ProfileChip extends StatelessWidget {
-  const _ProfileChip({required this.profile});
+class _WelcomeChat extends StatelessWidget {
+  const _WelcomeChat({required this.onPick});
 
-  final PatientProfile profile;
+  final ValueChanged<String> onPick;
 
-  /// « a », « a et b », « a, b et c » : une énumération qui se lit.
-  static String _enumerate(List<String> items) {
-    if (items.length <= 1) {
-      return items.join();
-    }
-    return '${items.sublist(0, items.length - 1).join(', ')} et ${items.last}';
-  }
+  static const _ideas = <_Idea>[
+    _Idea(
+      icon: LucideIcons.utensils,
+      background: AppColors.alertSurface,
+      foreground: AppColors.alert,
+      label: 'Que puis-je manger ce soir ?',
+      prefill: 'Que puis-je manger ce soir ?',
+    ),
+    _Idea(
+      icon: LucideIcons.footprints,
+      background: AppColors.infoSurface,
+      foreground: AppColors.info,
+      label: 'Puis-je faire du sport maintenant ?',
+      prefill: 'Puis-je faire du sport maintenant ?',
+    ),
+    _Idea(
+      icon: LucideIcons.droplet,
+      background: AppColors.greenLight,
+      foreground: AppColors.green,
+      label: 'Noter ma glycémie du moment',
+      prefill: 'Voilà ma glycémie : ',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final bits = <String>[
-      profile.diabetesType == DiabetesType.type1 ? 'type 1' : 'type 2',
-      profile.treatment.label.toLowerCase(),
-      if (profile.excludedFoods.isNotEmpty)
-        'sans ${_enumerate(profile.excludedFoods).toLowerCase()}',
-    ];
-
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-        decoration: BoxDecoration(
-          color: AppColors.greenLight,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          'Profil : ${bits.join(' · ')}',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 14, color: AppColors.navy),
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 28, 4, 8),
+      child: Column(
+        children: <Widget>[
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: AppShadows.raised,
+            ),
+            child: const SokkarLogo(size: 54),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Comment puis-je vous aider ?',
+            textAlign: TextAlign.center,
+            // 20 px : à 22 le titre passe à la ligne dès 375 px de large.
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Décrivez un repas, demandez un conseil ou notez une glycémie. '
+            'Je tiens compte de votre profil.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 15,
+              height: 1.35,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 24),
+          for (final idea in _ideas)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _IdeaCard(idea: idea, onTap: () => onPick(idea.prefill)),
+            ),
+        ],
       ),
     );
   }
 }
 
-class _EmptyChat extends StatelessWidget {
-  const _EmptyChat();
+class _Idea {
+  const _Idea({
+    required this.icon,
+    required this.background,
+    required this.foreground,
+    required this.label,
+    required this.prefill,
+  });
+
+  final IconData icon;
+  final Color background;
+  final Color foreground;
+  final String label;
+  final String prefill;
+}
+
+class _IdeaCard extends StatelessWidget {
+  const _IdeaCard({required this.idea, required this.onTap});
+
+  final _Idea idea;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 24),
-      child: Text(
-        'Posez votre question à Sokkar.\n\n${AppStrings.medicalDisclaimer}',
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodySmall,
+    // L'ombre est portée par le conteneur : dessinée dans un Ink, elle
+    // serait peinte à l'intérieur de la carte et formerait un halo.
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: AppShadows.card,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: idea.background,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(idea.icon, color: idea.foreground, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    idea.label,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  LucideIcons.chevronRight,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -324,6 +435,12 @@ class _Typing extends StatelessWidget {
   }
 }
 
+/// Rayons relevés dans la maquette 04 : trois coins à 20, et celui du côté
+/// de l'interlocuteur presque carré — c'est lui qui donne à la bulle sa
+/// pointe et qui dit de quel côté vient le message.
+const _bubbleRadius = 20.0;
+const _bubbleTail = 6.0;
+
 class _Bubble extends StatelessWidget {
   const _Bubble({required this.message});
 
@@ -338,17 +455,25 @@ class _Bubble extends StatelessWidget {
         alignment: Alignment.centerRight,
         child: Container(
           margin: const EdgeInsets.only(bottom: 14, left: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           decoration: BoxDecoration(
-            color: AppColors.navySoft,
-            borderRadius: BorderRadius.circular(22),
+            // Le bleu nuit plein de la palette, et non sa variante claire :
+            // la maquette relève #0F2A57 dans la bulle du patient.
+            color: AppColors.navy,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(_bubbleRadius),
+              topRight: Radius.circular(_bubbleRadius),
+              bottomLeft: Radius.circular(_bubbleRadius),
+              bottomRight: Radius.circular(_bubbleTail),
+            ),
+            boxShadow: AppShadows.raised,
           ),
           child: Text(
             message.text,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 16,
-              height: 1.3,
+              height: 1.35,
             ),
           ),
         ),
@@ -364,9 +489,10 @@ class _Bubble extends StatelessWidget {
           Container(
             margin: const EdgeInsets.only(right: 10, bottom: 2),
             padding: const EdgeInsets.all(3),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
+              boxShadow: AppShadows.raised,
             ),
             child: const SokkarLogo(size: 22),
           ),
@@ -380,7 +506,13 @@ class _Bubble extends StatelessWidget {
                 color: message.isSafetyAlert
                     ? AppColors.alertSurface
                     : Colors.white,
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(_bubbleRadius),
+                  topRight: Radius.circular(_bubbleRadius),
+                  bottomLeft: Radius.circular(_bubbleTail),
+                  bottomRight: Radius.circular(_bubbleRadius),
+                ),
+                boxShadow: AppShadows.raised,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -404,14 +536,7 @@ class _Bubble extends StatelessWidget {
                         ],
                       ),
                     ),
-                  Text(
-                    message.text,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      height: 1.35,
-                      color: AppColors.navy,
-                    ),
-                  ),
+                  _AgentText(message.text),
                   if (message.notice != null) ...<Widget>[
                     const SizedBox(height: 10),
                     Text(
@@ -429,6 +554,82 @@ class _Bubble extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// La réponse de l'agent, mise en page ligne par ligne.
+///
+/// L'agent répond en texte brut, mais sa réponse a une structure : des
+/// propositions numérotées, et parfois une estimation de glucides. La
+/// maquette 04 les distingue — numéro en gras, estimation en retrait et en
+/// gras — au lieu de tout couler dans un seul paragraphe.
+class _AgentText extends StatelessWidget {
+  const _AgentText(this.text);
+
+  final String text;
+
+  static final _numbered = RegExp(r'^(\d+)\.\s+(.*)$');
+
+  static const _body = TextStyle(
+    fontSize: 16,
+    height: 1.35,
+    color: AppColors.navy,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = const LineSplitter().convert(text);
+    final blocks = <Widget>[];
+
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (line.trim().isEmpty) {
+        blocks.add(const SizedBox(height: 10));
+        continue;
+      }
+      if (i > 0 && blocks.isNotEmpty && blocks.last is! SizedBox) {
+        blocks.add(const SizedBox(height: 2));
+      }
+
+      final numbered = _numbered.firstMatch(line);
+      if (numbered != null) {
+        blocks.add(
+          Text.rich(
+            TextSpan(
+              children: <InlineSpan>[
+                TextSpan(
+                  text: '${numbered.group(1)}. ',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                TextSpan(text: numbered.group(2)),
+              ],
+            ),
+            style: _body,
+          ),
+        );
+        continue;
+      }
+
+      if (line.trimLeft().startsWith('≈')) {
+        blocks.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 0, 4),
+            child: Text(
+              line.trim(),
+              style: _body.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+        );
+        continue;
+      }
+
+      blocks.add(Text(line, style: _body));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: blocks,
     );
   }
 }

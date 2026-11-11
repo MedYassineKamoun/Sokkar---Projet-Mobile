@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/app_state.dart';
 import '../../models/food_product.dart';
 import '../../models/meal.dart';
+import '../../widgets/app_card.dart';
 
 /// Saisie d'un repas (F4).
 ///
@@ -202,11 +203,10 @@ class _PortionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-        child: Row(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      child: Row(
           children: <Widget>[
             Expanded(
               child: Column(
@@ -244,7 +244,6 @@ class _PortionRow extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }
