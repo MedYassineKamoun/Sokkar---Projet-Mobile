@@ -4,6 +4,7 @@ import '../models/glucose_reading.dart';
 import '../models/meal.dart';
 import '../models/patient_profile.dart';
 import '../data/food_repository.dart';
+import 'agent_tools.dart';
 import 'safety_rules.dart';
 
 /// Ce que l'agent reçoit à chaque question : la mémoire décrite en section 8
@@ -16,6 +17,7 @@ class AgentContext {
     this.activities = const <Activity>[],
     this.history = const <ChatMessage>[],
     this.foods,
+    this.tools,
   });
 
   final PatientProfile profile;
@@ -32,6 +34,10 @@ class AgentContext {
   final List<ChatMessage> history;
 
   final FoodRepository? foods;
+
+  /// Les outils de lecture du journal, quand l'agent peut en appeler.
+  /// Nul pour le repli local, qui lit le contexte directement.
+  final JournalTools? tools;
 
   GlucoseReading? get latestReading {
     if (readings.isEmpty) {
