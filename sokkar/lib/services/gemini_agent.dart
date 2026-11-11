@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/chat_message.dart';
 import 'agent_prompt.dart';
+import 'agent_tools.dart';
 import 'agent_service.dart';
 
 /// Agent branché sur l'API Gemini.
@@ -47,6 +48,10 @@ class GeminiAgent implements AgentService {
   /// demande ». C'est passager : une ou deux relances valent mieux que de
   /// basculer aussitôt sur le repli local.
   static const _maxRelances = 2;
+
+  /// Nombre de tours d'outils avant d'abandonner. Trois suffisent a
+  /// consulter glycemies, repas et activites puis conclure.
+  static const _maxToursOutils = 3;
   static const _attente = Duration(milliseconds: 900);
 
   static bool _estPassagere(int code) =>
@@ -60,45 +65,123 @@ class GeminiAgent implements AgentService {
   @override
   Future<AgentReply> ask(String question, AgentContext context) async {
     if (_apiKey.isEmpty) {
-      throw const AgentUnavailable("Aucune clé API n'est configurée.");
+      throw const AgentUnavailable("Aucune cle API n'est configuree.");
     }
 
-    final uri = Uri.https(_host, '/v1beta/models/$model:generateContent');
-    final body = jsonEncode(<String, Object?>{
-      'systemInstruction': <String, Object?>{
-        'parts': <Object?>[
-          <String, Object?>{'text': agentSystemPrompt},
-        ],
-      },
-      'contents': _buildContents(question, context),
-      'generationConfig': <String, Object?>{
-        // Peu de liberté : on veut des réponses stables d'une fois sur
-        // l'autre, pas de la variété.
-        'temperature': 0.3,
-        'maxOutputTokens': 900,
-        // La réflexion interne n'apporte rien sur des réponses de cinq
-        // lignes : elle coûte du temps et des jetons, et elle a été vue
-        // en défaut avec la sortie structurée sur les modèles 2.5.
-        'thinkingConfig': <String, Object?>{'thinkingBudget': 0},
-        if (useJsonOutput) ...<String, Object?>{
-          'responseMimeType': 'application/json',
-          'responseSchema': agentResponseSchema,
-        },
-      },
-      // Les réglages par défaut bloquent parfois des échanges sur la santé.
-      // On n'abaisse que cette catégorie, et seulement d'un cran.
-      'safetySettings': <Object?>[
-        <String, Object?>{
-          'category': 'HARM_CATEGORY_DANGEROUS_CONTENT',
-          'threshold': 'BLOCK_ONLY_HIGH',
-        },
-      ],
-    });
+    final outils = context.tools;
+    final contents = _buildContents(question, context);
 
+    // Boucle d'outils : le modele peut demander a consulter le journal, on
+    // lui repond, il redemande au besoin. La borne evite qu'un modele qui
+    // tourne en rond ne vide le quota.
+    for (var tour = 0; tour <= _maxToursOutils; tour++) {
+      final body = _requestBody(contents, avecOutils: outils != null);
+      final response = await _post(body);
+
+      final blocked = _blockReason(response.body);
+      if (blocked != null) {
+        throw AgentUnavailable('Reponse bloquee par le modele ($blocked).');
+      }
+
+      final content = _extractContent(response.body);
+      if (content == null) {
+        throw const AgentUnavailable('Reponse vide du modele.');
+      }
+
+      final appels = _functionCalls(content);
+      if (appels.isEmpty || outils == null) {
+        final text = _joinText(content);
+        if (text.trim().isEmpty) {
+          throw const AgentUnavailable('Reponse vide du modele.');
+        }
+        return _toReply(text.trim());
+      }
+
+      if (tour == _maxToursOutils) {
+        throw const AgentUnavailable(
+          'Le modele a demande des donnees sans jamais conclure.',
+        );
+      }
+
+      // Le contenu du modele repart tel quel, « thoughtSignature »
+      // comprise : les modeles recents la reclament pour poursuivre un
+      // appel d'outil, et la retirer casse le tour suivant.
+      contents.add(content);
+      contents.add(await _toolResults(appels, outils));
+    }
+
+    throw const AgentUnavailable('Echange avec le modele interrompu.');
+  }
+
+  /// Execute les outils demandes et emballe les resultats pour le modele.
+  ///
+  /// Un outil qui echoue ne fait pas echouer l'echange : on rend l'erreur
+  /// au modele, qui saura dire qu'il n'a pas pu consulter le journal.
+  static Future<Map<String, Object?>> _toolResults(
+    List<Map<String, Object?>> appels,
+    JournalTools outils,
+  ) async {
+    final parts = <Object?>[];
+    for (final appel in appels) {
+      final nom = appel['name'] as String? ?? '';
+      final args =
+          (appel['args'] as Map<String, Object?>?) ?? <String, Object?>{};
+      Map<String, Object?> resultat;
+      try {
+        resultat = await outils.call(nom, args);
+      } on Object catch (error) {
+        resultat = <String, Object?>{'erreur': 'Lecture impossible : $error'};
+      }
+      parts.add(<String, Object?>{
+        'functionResponse': <String, Object?>{
+          'name': nom,
+          if (appel['id'] != null) 'id': appel['id'],
+          'response': resultat,
+        },
+      });
+    }
+    return <String, Object?>{'role': 'user', 'parts': parts};
+  }
+
+  String _requestBody(List<Object?> contents, {required bool avecOutils}) =>
+      jsonEncode(<String, Object?>{
+        'systemInstruction': <String, Object?>{
+          'parts': <Object?>[
+            <String, Object?>{'text': agentSystemPrompt},
+          ],
+        },
+        'contents': contents,
+        if (avecOutils) 'tools': <Object?>[agentToolDeclarations],
+        'generationConfig': <String, Object?>{
+          // Peu de liberte : on veut des reponses stables d'une fois sur
+          // l'autre, pas de la variete.
+          'temperature': 0.3,
+          'maxOutputTokens': 900,
+          // La reflexion interne n'apporte rien sur des reponses de cinq
+          // lignes : elle coute du temps et des jetons, et elle a ete vue
+          // en defaut avec la sortie structuree sur les modeles 2.5.
+          'thinkingConfig': <String, Object?>{'thinkingBudget': 0},
+          if (useJsonOutput) ...<String, Object?>{
+            'responseMimeType': 'application/json',
+            'responseSchema': agentResponseSchema,
+          },
+        },
+        // Les reglages par defaut bloquent parfois des echanges sur la
+        // sante. On n'abaisse que cette categorie, et d'un seul cran.
+        'safetySettings': <Object?>[
+          <String, Object?>{
+            'category': 'HARM_CATEGORY_DANGEROUS_CONTENT',
+            'threshold': 'BLOCK_ONLY_HIGH',
+          },
+        ],
+      });
+
+  Future<http.Response> _post(String body) async {
+    final uri = Uri.https(_host, '/v1beta/models/$model:generateContent');
     final headers = <String, String>{
       'Content-Type': 'application/json',
-      // La clé passe par un en-tête, jamais dans l'URL : une URL se
-      // retrouve dans les journaux des serveurs intermédiaires.
+      // La cle passe par un en-tete, jamais dans l'URL : une URL se
+      // retrouve dans les journaux des serveurs intermediaires.
       'x-goog-api-key': _apiKey,
     };
 
@@ -125,23 +208,46 @@ class GeminiAgent implements AgentService {
     final reponse = response!;
     if (reponse.statusCode != 200) {
       throw AgentUnavailable(
-        'Gemini a répondu ${reponse.statusCode}. '
+        'Gemini a repondu ${reponse.statusCode}. '
         '${_errorMessage(reponse.body)}',
       );
     }
-    response = reponse;
-
-    final blocked = _blockReason(response.body);
-    if (blocked != null) {
-      throw AgentUnavailable('Réponse bloquée par le modèle ($blocked).');
-    }
-
-    final text = _extractText(response.body);
-    if (text == null || text.trim().isEmpty) {
-      throw const AgentUnavailable('Réponse vide du modèle.');
-    }
-    return _toReply(text.trim());
+    return reponse;
   }
+
+  static Map<String, Object?>? _extractContent(String body) {
+    try {
+      final json = jsonDecode(body) as Map<String, Object?>;
+      final candidates = json['candidates'] as List<Object?>?;
+      if (candidates == null || candidates.isEmpty) {
+        return null;
+      }
+      return (candidates.first as Map<String, Object?>)['content']
+          as Map<String, Object?>?;
+    } on Object {
+      return null;
+    }
+  }
+
+  static List<Map<String, Object?>> _functionCalls(
+    Map<String, Object?> content,
+  ) {
+    final parts = content['parts'] as List<Object?>? ?? <Object?>[];
+    return parts
+        .whereType<Map<String, Object?>>()
+        .map((p) => p['functionCall'])
+        .whereType<Map<String, Object?>>()
+        .toList();
+  }
+
+  static String _joinText(Map<String, Object?> content) {
+    final parts = content['parts'] as List<Object?>? ?? <Object?>[];
+    return parts
+        .whereType<Map<String, Object?>>()
+        .map((p) => p['text'] as String? ?? '')
+        .join();
+  }
+
 
   /// Lit la réponse du modèle.
   ///
@@ -260,32 +366,43 @@ class GeminiAgent implements AgentService {
       ..writeln('Profil du patient :')
       ..writeln(jsonEncode(context.profile.toAiContext()));
 
-    if (context.readings.isNotEmpty) {
+    // Avec les outils, on ne pousse plus le journal d'office : le modèle
+    // ira le chercher s'il en a besoin. Seule la dernière mesure reste
+    // envoyée, parce que presque toute question de sécurité en dépend et
+    // qu'un aller-retour d'outil pour ce seul chiffre coûterait une
+    // seconde à chaque message.
+    final derniere = context.latestReading;
+    if (derniere != null) {
       final unit = context.profile.preferredUnit;
-      final mesures = context.readings
-          .take(20)
-          .map((r) => '${r.formatted(unit)} (${r.moment.label})')
-          .join(', ');
-      resume.writeln('Mesures récentes : $mesures');
+      resume.writeln(
+        'Dernière mesure : ${derniere.formatted(unit)} '
+        '(${derniere.moment.label}, le '
+        '${derniere.takenAt.day}/${derniere.takenAt.month}).',
+      );
     }
 
-    if (context.meals.isNotEmpty) {
-      final repas = context.meals
-          .take(5)
-          .map((m) => m.estimatedCarbsG == null
-              ? m.description
-              : '${m.description} (~${m.estimatedCarbsG!.round()} g)')
-          .join(' ; ');
-      resume.writeln('Repas récents : $repas');
-    }
-
-    if (context.activities.isNotEmpty) {
-      final sport = context.activities
-          .take(5)
-          .map((a) => '${a.type} ${a.durationMinutes} min '
-              '(${a.intensity.label})')
-          .join(' ; ');
-      resume.writeln('Activités récentes : $sport');
+    if (context.tools == null) {
+      // Sans outils, le modèle n'a que ce qu'on lui donne.
+      if (context.readings.isNotEmpty) {
+        final unit = context.profile.preferredUnit;
+        resume.writeln(
+          'Mesures récentes : ${context.readings.take(20).map((r) =>
+              '${r.formatted(unit)} (${r.moment.label})').join(', ')}',
+        );
+      }
+      if (context.meals.isNotEmpty) {
+        resume.writeln(
+          'Repas récents : ${context.meals.take(5).map((m) =>
+              m.estimatedCarbsG == null
+                  ? m.description
+                  : '${m.description} (~${m.estimatedCarbsG!.round()} g)')
+              .join(' ; ')}',
+        );
+      }
+    } else {
+      resume.writeln(
+        'Le reste du journal est consultable avec tes outils.',
+      );
     }
 
     return <Object?>[
@@ -322,28 +439,6 @@ class GeminiAgent implements AgentService {
     ];
   }
 
-  static String? _extractText(String body) {
-    try {
-      final json = jsonDecode(body) as Map<String, Object?>;
-      final candidates = json['candidates'] as List<Object?>?;
-      if (candidates == null || candidates.isEmpty) {
-        return null;
-      }
-      final content =
-          (candidates.first as Map<String, Object?>)['content'];
-      final parts =
-          (content as Map<String, Object?>?)?['parts'] as List<Object?>?;
-      if (parts == null) {
-        return null;
-      }
-      return parts
-          .whereType<Map<String, Object?>>()
-          .map((p) => p['text'] as String? ?? '')
-          .join();
-    } on Object {
-      return null;
-    }
-  }
 
   static String _errorMessage(String body) {
     try {

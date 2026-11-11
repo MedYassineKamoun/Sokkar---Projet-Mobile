@@ -12,6 +12,7 @@ import '../services/glucose_units.dart';
 import '../services/safety_rules.dart';
 import 'database.dart';
 import 'food_repository.dart';
+import 'journal_tools.dart';
 import 'local_store.dart';
 import 'migration.dart';
 import 'repository.dart';
@@ -404,6 +405,13 @@ class AppState extends ChangeNotifier {
         activities: _activities.take(5).toList(),
         history: conversationMemory(_chat),
         foods: _foods,
+        // L'agent consulte le journal lui-même, sur la période qu'il
+        // choisit, au lieu de recevoir d'office sept jours de mesures.
+        tools: RepositoryJournalTools(
+          repository: _repository,
+          accountId: accountId,
+          unit: unit,
+        ),
       ),
     );
 

@@ -164,6 +164,38 @@ Si le modèle choisi refuse le schéma :
 flutter run -d chrome --dart-define=GEMINI_API_KEY=votre_cle --dart-define=GEMINI_JSON=false
 ```
 
+### Les outils
+
+L'agent consulte le journal lui-même, au lieu de recevoir d'office sept
+jours de mesures à chaque message. Trois outils, déclarés dans
+`lib/services/agent_tools.dart`, exécutés par `lib/data/journal_tools.dart` :
+
+| Outil | Rend |
+|---|---|
+| `lire_glycemies(jours)` | les mesures, avec moyenne, minimum et maximum |
+| `lire_repas(jours)` | les repas et leurs glucides estimés |
+| `lire_activites(jours)` | les séances, durée, intensité, glycémie avant |
+
+**Aucun outil n'écrit.** C'est le point important : les règles de sécurité
+(F7) sont évaluées par du code avant l'appel au modèle, et un outil
+d'écriture lui permettrait de contourner ce tri. Un test vérifie qu'aucun
+nom d'outil ne contient de verbe d'écriture.
+
+Trois garde-fous :
+
+- Les valeurs sortent déjà converties dans l'unité du patient. Demander au
+  modèle de convertir des mg/dL en g/L, c'est un calcul de plus à rater sur
+  des chiffres qui comptent.
+- Les listes sont plafonnées à 60 entrées, et le résultat dit qu'il est
+  tronqué. Les statistiques, elles, portent sur tout.
+- La boucle d'appel s'arrête après trois tours. Un modèle qui redemande
+  sans conclure céderait sinon la place au repli local après avoir vidé le
+  quota.
+
+Seule la dernière mesure est encore poussée d'office : presque toute
+question de sécurité en dépend, et un aller-retour d'outil pour ce seul
+chiffre coûterait une seconde à chaque message.
+
 ### Ce que le modèle ne décide pas
 
 Les règles de sécurité (F7) sont évaluées **avant** l'appel, par du code, et
