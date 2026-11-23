@@ -67,9 +67,20 @@ void main() {
   });
 
   group('Alerte', () {
-    test('sur les puces du chat et du journal, en petit corps', () {
-      exige('alert / alertSurface', AppColors.alert, AppColors.alertSurface,
-          4.5);
+    // Deux jetons, parce que deux fonds. `alert` est la couleur de la
+    // maquette et ne doit pas bouger : elle peint le fond des boutons
+    // pleins, où elle n'a aucun problème. C'est seulement posée sur le
+    // saumon qu'elle échoue, et c'est `alertOnSurface` qui sert là.
+    test('les puces du chat et du journal, en petit corps', () {
+      exige('alertOnSurface / alertSurface', AppColors.alertOnSurface,
+          AppColors.alertSurface, 4.5);
+    });
+
+    test('le titre de l\'écran de sécurité, en 30 px gras', () {
+      // Du texte large : le seuil est 3.0, et la couleur de la maquette
+      // le tient. L'assombrir ici n'apporterait rien.
+      exige('alert / alertSurface (grand)', AppColors.alert,
+          AppColors.alertSurface, 3.0);
     });
 
     test('sur une carte blanche', () {

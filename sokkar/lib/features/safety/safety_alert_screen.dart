@@ -141,8 +141,8 @@ class SafetyAlertScreen extends StatelessWidget {
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).maybePop(),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.alert,
-                      side: const BorderSide(color: AppColors.alert, width: 1.5),
+                      foregroundColor: AppColors.alertOnSurface,
+                      side: const BorderSide(color: AppColors.alertOnSurface, width: 1.5),
                     ),
                     child: const Text('J’ai remesuré'),
                   ),
