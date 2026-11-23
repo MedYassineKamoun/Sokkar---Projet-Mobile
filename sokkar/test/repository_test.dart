@@ -38,7 +38,13 @@ void main() {
       expect(compte.matches('motdepasse123'), isTrue);
     });
 
-    test('enregistrer deux fois ne crée pas deux comptes', () async {
+    test('une autre adresse remplace le compte, sans en empiler un second',
+        () async {
+      // Ce test disait l'inverse, et il avait tort : il verrouillait la
+      // réutilisation de la ligne, donc l'héritage du journal d'un patient
+      // par le suivant. Une autre adresse est un autre patient — la ligne
+      // précédente est effacée, et la cascade emporte son journal (le
+      // détail est vérifié dans test/persistance_test.dart).
       final deuxieme = await repo.saveAccount(
         Account.create(
           email: 'autre@example.com',
@@ -46,9 +52,23 @@ void main() {
           consentGivenAt: DateTime(2026, 11, 2),
         ),
       );
-      expect(deuxieme, compteId);
+      expect(deuxieme, isNot(compteId));
       final lignes = await db.select(db.accounts).get();
-      expect(lignes, hasLength(1));
+      expect(lignes, hasLength(1), reason: 'un seul compte par appareil');
+      expect(lignes.single.email, 'autre@example.com');
+    });
+
+    test('réenregistrer la même adresse garde la même ligne', () async {
+      // Un changement de mot de passe ne doit pas effacer le suivi.
+      final deuxieme = await repo.saveAccount(
+        Account.create(
+          email: 'patient@example.com',
+          password: 'nouveaumotdepasse',
+          consentGivenAt: DateTime(2026, 11, 2),
+        ),
+      );
+      expect(deuxieme, compteId);
+      expect(await db.select(db.accounts).get(), hasLength(1));
     });
 
     test('le profil fait l’aller-retour sans rien perdre', () async {
