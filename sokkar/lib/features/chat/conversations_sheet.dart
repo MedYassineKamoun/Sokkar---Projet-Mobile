@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_shadows.dart';
 import '../../data/app_state.dart';
 import '../../data/repository.dart';
@@ -117,6 +118,7 @@ class _ConversationTile extends StatelessWidget {
             child: const Text('Annuler'),
           ),
           FilledButton(
+            style: AppTheme.confirmButton,
             onPressed: () =>
                 Navigator.of(dialogContext).pop(controller.text.trim()),
             child: const Text('Valider'),

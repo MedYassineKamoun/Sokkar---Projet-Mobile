@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/app_state.dart';
 import '../../models/glucose_reading.dart';
 import '../../services/glucose_units.dart';
@@ -196,6 +197,7 @@ class _AddReadingSheetState extends State<AddReadingSheet> {
           ),
           const SizedBox(height: 24),
           FilledButton(
+            style: AppTheme.confirmButton,
             onPressed: (_value != null && error == null) ? _save : null,
             child: const Text('Enregistrer'),
           ),

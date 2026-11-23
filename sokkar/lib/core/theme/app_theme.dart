@@ -19,6 +19,20 @@ abstract final class AppTheme {
         fontWeight: FontWeight.w700,
       );
 
+  /// Le bouton qui valide et fait avancer : bleu nuit.
+  ///
+  /// Les maquettes emploient deux couleurs de bouton plein, et la règle se
+  /// lit en les comparant : le bleu nuit valide (« Créer mon compte » sur la
+  /// 01, « Continuer » sur les cinq écrans 02a à 02e, le « + » du journal),
+  /// le vert ouvre le dialogue avec Sokkar (« Demander à Sokkar » sur la 03)
+  /// ou le scan (05). Le thème met le vert par défaut ; les boutons de
+  /// validation passent par ce style.
+  ///
+  /// Seul `backgroundColor` est posé : le reste — hauteur, rayon, police —
+  /// vient du thème, qu'on ne veut surtout pas réécrire ici.
+  static ButtonStyle get confirmButton =>
+      FilledButton.styleFrom(backgroundColor: AppColors.navy);
+
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.green,

@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/app_state.dart';
 import '../../models/food_product.dart';
 import '../../models/meal.dart';
@@ -170,6 +171,7 @@ class _AddMealSheetState extends State<AddMealSheet> {
             ],
             const SizedBox(height: 20),
             FilledButton(
+              style: AppTheme.confirmButton,
               onPressed:
                   _description.text.trim().isEmpty ? null : _save,
               child: const Text('Enregistrer'),
