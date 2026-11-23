@@ -284,7 +284,7 @@ class _ProfileRow extends StatelessWidget {
                 const Icon(
                   LucideIcons.pencil,
                   size: 16,
-                  color: Color(0xFFA7B4C2),
+                  color: Color(0xFF8B95A1),
                 ),
               ],
             ),
@@ -314,7 +314,7 @@ class _ExcludedChip extends StatelessWidget {
         style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: Color(0xFFC0503F),
+          color: Color(0xFF9F4234),
         ),
       ),
     );

@@ -60,7 +60,7 @@ class HomeScreen extends StatelessWidget {
             children: <Widget>[
               _SummaryTile(
                 icon: LucideIcons.utensils,
-                iconColor: const Color(0xFFD9644F),
+                iconColor: const Color(0xFFC55B48),
                 iconBackground: AppColors.mealSurface,
                 value: '${state.todayMeals.length}',
                 // « repas » ne prend pas de s au singulier.
