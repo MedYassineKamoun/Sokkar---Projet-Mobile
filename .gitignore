@@ -12,3 +12,6 @@ desktop.ini
 firebase_options.dart
 google-services.json
 GoogleService-Info.plist
+
+# Outils de session (chemins propres a une machine)
+.claude/
