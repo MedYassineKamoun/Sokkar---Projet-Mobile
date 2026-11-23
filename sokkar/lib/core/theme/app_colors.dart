@@ -48,11 +48,20 @@ abstract final class AppColors {
   /// tire légèrement sur le vert, là où `border` est franchement grise.
   static const borderSurface = Color(0xFFD5E0DA);
 
-  /// Alerte de sécurité (écran 07).
+  /// Alerte de sécurité (écran 07). Valeur de la maquette, inchangée.
   ///
-  /// Maquette : #B8483C, qui ne donnait que 4.27 sur `alertSurface` — or
-  /// c'est le fond des puces du chat et du journal, en petit corps.
-  static const alert = Color(0xFFB1453A);
+  /// Elle tient le contraste partout où elle sert ici : fond des boutons
+  /// pleins (le blanc dessus donne 5.21), texte et icônes sur du blanc ou
+  /// sur le fond menthe. Sur le fond saumon, voir `alertOnSurface`.
+  static const alert = Color(0xFFB8483C);
+
+  /// La même alerte, mais posée sur `alertSurface`.
+  ///
+  /// `alert` n'y donne que 4.27, et c'est précisément le fond des puces du
+  /// chat et du journal, en petit corps. Un jeton séparé plutôt qu'un
+  /// `alert` assombri : sinon on paie l'écart sur les boutons, qui n'ont
+  /// aucun problème de contraste et doivent rester ceux de la maquette.
+  static const alertOnSurface = Color(0xFFB1453A);
 
   /// Corail des points hors zone de suivi dans la courbe (maquette 06a) :
   /// il signale sans crier, là où `alert` sert aux vraies alertes.

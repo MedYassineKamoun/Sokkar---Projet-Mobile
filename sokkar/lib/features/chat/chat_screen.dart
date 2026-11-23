@@ -264,7 +264,7 @@ class _WelcomeChat extends StatelessWidget {
     _Idea(
       icon: LucideIcons.utensils,
       background: AppColors.alertSurface,
-      foreground: AppColors.alert,
+      foreground: AppColors.alertOnSurface,
       label: 'Que puis-je manger ce soir ?',
       prefill: 'Que puis-je manger ce soir ?',
     ),
@@ -523,14 +523,14 @@ class _Bubble extends StatelessWidget {
                       child: Row(
                         children: <Widget>[
                           Icon(LucideIcons.triangleAlert,
-                              size: 17, color: AppColors.alert),
+                              size: 17, color: AppColors.alertOnSurface),
                           SizedBox(width: 6),
                           Text(
                             'Alerte de sécurité',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.alert,
+                              color: AppColors.alertOnSurface,
                             ),
                           ),
                         ],

@@ -327,7 +327,7 @@ class _Entry {
       return TimelineRow(
         icon: LucideIcons.droplet,
         background: risky ? AppColors.alertSurface : AppColors.greenLight,
-        foreground: risky ? AppColors.alert : AppColors.green,
+        foreground: risky ? AppColors.alertOnSurface : AppColors.green,
         title: 'Glycémie',
         subtitle: '${reading.moment.label} · ${_hhmm(reading.takenAt)}',
         trailing: reading.formatted(state.unit),
@@ -340,7 +340,7 @@ class _Entry {
       return TimelineRow(
         icon: LucideIcons.utensils,
         background: AppColors.alertSurface,
-        foreground: AppColors.alert,
+        foreground: AppColors.alertOnSurface,
         title: meal.label ?? 'Repas',
         subtitle: meal.isEstimated
             ? '${meal.description} · ≈ ${meal.estimatedCarbsG!.round()} g '
@@ -400,7 +400,7 @@ Color _intensityBackground(ActivityIntensity intensity) =>
 Color _intensityForeground(ActivityIntensity intensity) => switch (intensity) {
       ActivityIntensity.light => AppColors.green,
       ActivityIntensity.moderate => AppColors.info,
-      ActivityIntensity.intense => AppColors.alert,
+      ActivityIntensity.intense => AppColors.alertOnSurface,
     };
 
 /// Carte « 7 derniers jours » : moyenne et courbe.
@@ -805,7 +805,7 @@ class _MealCard extends StatelessWidget {
               const IconChip(
                 icon: LucideIcons.utensils,
                 background: AppColors.alertSurface,
-                foreground: AppColors.alert,
+                foreground: AppColors.alertOnSurface,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -929,7 +929,7 @@ class _ActivitiesTab extends StatelessWidget {
           text: 'Pas de sport en cas d’hypoglycémie : Sokkar vous le '
               'rappelle.',
           background: AppColors.alertSurface,
-          foreground: AppColors.alert,
+          foreground: AppColors.alertOnSurface,
         ),
         if (older.isNotEmpty) ...<Widget>[
           const SizedBox(height: 18),
