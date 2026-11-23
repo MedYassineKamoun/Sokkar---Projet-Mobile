@@ -27,43 +27,61 @@ demande le SDK Android (voir le [README du dépôt](../README.md)).
 tout est stocké sur l'appareil et la base d'aliments est embarquée.
 
 ```
-Écrans  ──►  AppState (ChangeNotifier)  ──►  LocalStore
-                    │                        (shared_preferences, JSON)
+Écrans  ──►  AppState (ChangeNotifier)  ──►  Repository  ──►  SQLite (drift)
+                    │
                     ├──►  SafetyRules        règles codées, hors réseau
                     ├──►  FoodRepository     assets/aliments.json
                     └──►  SokkarAgent        Gemini, sinon repli local
+                                │
+                                └──►  JournalTools   lecture seule du journal
 ```
 
 `AppState` est la source unique de vérité. Les écrans y accèdent avec
-`AppScope.of(context)` et se reconstruisent à chaque changement.
-`LocalStore` fonctionne sur Android, iOS, web et bureau : le même code tourne
-sur Chrome et sur téléphone.
+`AppScope.of(context)` et se reconstruisent à chaque changement. Ils ne
+voient jamais une ligne de base : `Repository` est le seul traducteur entre
+les lignes et les modèles.
+
+Le même code tourne sur Chrome et sur téléphone — sur le web, SQLite passe
+par IndexedDB (voir « Sur le web » plus bas). `shared_preferences` ne garde
+plus que les préférences d'affichage.
 
 ## Organisation
 
 ```
 lib/
   core/
-    theme/         palette et thème repris des maquettes
+    theme/         palette, ombres et thème repris des maquettes
     constants/     textes imposés (rappel médical, mention d'estimation)
   data/
-    app_state.dart       état de l'application, écoute par les écrans
-    local_store.dart     persistance JSON sur l'appareil
-    food_repository.dart base d'aliments embarquée
+    app_state.dart        état de l'application, écoute par les écrans
+    database.dart         schéma des 7 tables (drift)
+    repository.dart       seul traducteur entre lignes et modèles
+    db_executor*.dart     ouverture de la base, native ou web
+    migration.dart        reprise unique des anciennes données JSON
+    journal_tools.dart    exécution des outils de l'agent, lecture seule
+    local_store.dart      préférences d'affichage seulement
+    food_repository.dart  base d'aliments embarquée
   models/          compte, profil, glycémie, repas, activité, message, produit
   services/
     glucose_units.dart   conversion g/L · mg/dL · mmol/L
     safety_rules.dart    règles d'alerte codées en dur
     agent_service.dart   contrat de l'agent + repli local
+    agent_prompt.dart    consigne système — du texte, pas du code
+    agent_tools.dart     déclaration des outils et leurs bornes
     gemini_agent.dart    appel à l'API Gemini
   features/        un dossier par écran (01 à 08)
   widgets/
-    main_shell.dart  navigation à 4 onglets + scan au centre
+    main_shell.dart       navigation à 4 onglets + scan au centre
+    segmented_picker.dart sélecteur à segments des maquettes
+    app_card.dart         carte blanche à ombre
 assets/
   aliments.json    produits extraits d'Open Food Facts
+  fonts/           Poppins, 5 graisses, licence SIL OFL
+web/
+  sqlite3.wasm     indispensable à la version web
 tool/
   extraire_aliments.py  régénère assets/aliments.json
-test/              34 tests
+test/              117 tests
 ```
 
 ## Trois règles à ne pas casser
@@ -287,14 +305,35 @@ suffisant pour le MVP, pas pour un usage réel.
 | Prévu | Fait | Pourquoi |
 |---|---|---|
 | Firebase Authentication | compte local avec empreinte | pas de serveur |
-| Firestore | `shared_preferences` + JSON | pas de serveur |
+| Firestore | SQLite local (`drift`) | pas de serveur ; marche hors connexion |
 | Cloud Function devant Gemini | appel direct depuis l'application | pas de serveur |
 | Clé API côté serveur (section 11) | clé injectée au lancement | **la clé finit dans le binaire** |
 | Open Food Facts en direct | base extraite et embarquée | fonctionne hors ligne |
 
-Le quatrième écart est le seul qui pose un vrai problème : ne publiez pas un
-APK contenant une clé que vous tenez à garder. La Cloud Function reste la
-bonne réponse si le projet va plus loin.
+Quatre de ces écarts se défendent. Le quatrième, non : ne publiez pas un APK
+contenant une clé que vous tenez à garder.
+
+### La suite, et une bonne nouvelle
+
+Vérifié sur la documentation officielle de Firebase :
+
+- **Les Cloud Functions ne sont pas disponibles sur le plan gratuit Spark.**
+  Elles imposent le plan Blaze, donc un moyen de paiement.
+- **Firebase AI Logic** fonctionne sur Spark avec l'API Gemini Developer et
+  appelle Gemini **sans clé dans l'application** : l'authentification passe
+  par le projet Firebase et App Check — obligatoire depuis le 2 novembre
+  2026.
+
+C'est donc AI Logic, et non une Cloud Function, qui referme le seul écart
+gênant, et gratuitement. Le code s'y prête : `AgentService` est une
+interface, `SokkarAgent` en est une implémentation parmi d'autres possibles,
+et le repli local resterait intact.
+
+Pour Firestore, mon avis est de **ne pas remplacer SQLite** : les outils de
+l'agent calculent des moyennes sur jusqu'à 180 jours, ce qui est du travail
+de SQL, et un patient sans réseau est le cas normal. Un miroir Firestore à
+sens unique par `uid` donnerait la sauvegarde et les règles par utilisateur
+sans la résolution de conflits. `Repository` est la couture prévue pour ça.
 
 ## Tests
 
@@ -302,8 +341,15 @@ bonne réponse si le projet va plus loin.
 flutter test
 ```
 
-34 tests : seuils d'alerte aux bornes exactes, conversions d'unités, compte
-local, repérage des symptômes, sérialisation du journal.
+117 tests : seuils d'alerte aux bornes exactes, conversions d'unités, compte
+local, repérage des symptômes, lectures et écritures du dépôt SQLite, tour
+complet d'appel d'outil chez l'agent, typographie des boutons, et contraste
+des couleurs sur les fonds où elles servent.
+
+Plusieurs de ces tests existent parce qu'un défaut est passé : un libellé de
+bouton rendu dans la mauvaise police, deux messages de la même seconde
+affichés à l'envers, un repas jamais mangé inscrit au journal. Ils ne sont
+pas décoratifs.
 
 Les seuils de `safety_rules.dart` viennent des recommandations de l'ADA et
 **n'ont pas encore été relus par un professionnel de santé** (point ouvert du
@@ -326,8 +372,32 @@ cahier des charges, section 13).
 
 ## Reste à faire
 
+Fonctionnalités :
+
 - Scan du code-barres par la caméra (`mobile_scanner`)
 - Notifications pour les rappels (F10)
 - Compléter `assets/aliments.json` : l'extraction s'est arrêtée à 666 produits
   sur environ 4 000 (Open Food Facts a limité le débit)
-- Fidélité au pixel des maquettes du dossier `Pages`
+
+Firebase, dans cet ordre (voir « Écarts assumés » plus haut) :
+
+1. Créer le projet et le relier par FlutterFire CLI — étape 6 du cahier des
+   charges, toujours ouverte
+2. Firebase AI Logic à la place de l'appel direct à Gemini : c'est la seule
+   faille réelle, et elle se referme gratuitement
+3. Firebase Authentication à la place du compte local, pour obtenir un `uid`
+4. Firestore en miroir, si le point 3 est en place
+
+Qualité :
+
+- Mode sombre, et résistance à l'agrandissement du texte du système
+- Consolider l'échelle typographique (22 tailles distinctes aujourd'hui)
+- Remonter dans `AppColors` les couleurs encore posées en dur dans les écrans
+
+Et, venant du cahier des charges lui-même (section 13), deux points qui ne
+sont pas du code :
+
+- **Faire relire les seuils de `safety_rules.dart` par un professionnel de
+  santé.** Rien ne devrait être utilisé pour de vrai avant cela.
+- Corriger les slides 5, 7 et 8 de la présentation, qui citent encore un
+  « index glycémique » qu'Open Food Facts ne fournit pas.
