@@ -37,20 +37,43 @@ class SokkarRepository {
     return row?.id;
   }
 
+  /// Enregistre le compte de l'appareil.
+  ///
+  /// Sokkar garde **un seul compte par appareil** : `accountId` prend la
+  /// première ligne, et la connexion se fait contre celle-là.
+  ///
+  /// Le point délicat est l'inscription avec une autre adresse. Garder la
+  /// même ligne reviendrait à changer d'identité en conservant le journal :
+  /// le nouveau patient hériterait des glycémies, des repas et des
+  /// conversations du précédent. Sur une application de diabète ce n'est
+  /// pas un détail — l'agent lit ce journal pour conseiller, et il
+  /// conseillerait à partir des mesures de quelqu'un d'autre.
+  ///
+  /// Une adresse différente est donc un autre patient : l'ancien compte est
+  /// effacé, et la cascade emporte tout ce qui s'y rattachait. La même
+  /// adresse reste une mise à jour en place — on garde l'historique, ce qui
+  /// est bien ce qu'on veut pour un changement de mot de passe.
   Future<int> saveAccount(Account account) async {
-    final existant = await accountId();
+    final existant =
+        await (_db.select(_db.accounts)..limit(1)).getSingleOrNull();
+
+    if (existant != null && existant.email != account.email) {
+      await eraseEverything();
+    }
+
+    final memePatient = existant != null && existant.email == account.email;
     final valeurs = AccountsCompanion(
-      id: existant == null ? const Value.absent() : Value(existant),
+      id: memePatient ? Value(existant.id) : const Value.absent(),
       email: Value(account.email),
       passwordHash: Value(account.passwordHash),
       salt: Value(account.salt),
       consentGivenAt: Value(account.consentGivenAt),
     );
-    if (existant == null) {
+    if (!memePatient) {
       return _db.into(_db.accounts).insert(valeurs);
     }
     await _db.update(_db.accounts).replace(valeurs);
-    return existant;
+    return existant.id;
   }
 
   /// Efface le compte, donc tout le reste : les clés étrangères sont en

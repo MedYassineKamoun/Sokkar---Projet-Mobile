@@ -94,8 +94,34 @@ class AppState extends ChangeNotifier {
 
     final settings = _store.readObject(LocalStore.keySettings);
     _remindersEnabled = settings?['rappels'] as bool? ?? false;
-    _signedIn = _account != null;
+    // Une déconnexion voulue doit survivre à la fermeture de
+    // l'application. Sans ce drapeau, « Se déconnecter » ne tenait que
+    // jusqu'au prochain démarrage, qui rouvrait la session tout seul.
+    _signedIn = _account != null && settings?['deconnecte'] != true;
     notifyListeners();
+  }
+
+  /// Écrit un réglage sans écraser les autres.
+  ///
+  /// Les réglages tiennent dans un seul objet JSON : y écrire une clé en
+  /// remplaçant l'objet entier effacerait les voisines.
+  Future<void> _ecrisReglage(Map<String, Object?> changement) async {
+    final courant = Map<String, Object?>.from(
+      _store.readObject(LocalStore.keySettings) ?? <String, Object?>{},
+    );
+    courant.addAll(changement);
+    await _store.write(LocalStore.keySettings, courant);
+  }
+
+  /// Vide le journal gardé en mémoire, sans toucher à la base.
+  void _oublieLeJournalEnMemoire() {
+    _profile = null;
+    _readings = <GlucoseReading>[];
+    _meals = <Meal>[];
+    _activities = <Activity>[];
+    _conversations = <ConversationSummary>[];
+    _conversationId = null;
+    _chat = <ChatMessage>[];
   }
 
   // --- Lecture ---
@@ -182,8 +208,22 @@ class AppState extends ChangeNotifier {
       password: password,
       consentGivenAt: DateTime.now(),
     );
+    final precedent = _account;
+    final autrePatient =
+        precedent != null && precedent.email != account.email;
+
     _accountId = await _repository.saveAccount(account);
     _account = account;
+
+    // Une autre adresse, c'est un autre patient : le dépôt vient d'effacer
+    // le compte précédent et tout son journal. L'état en mémoire en garde
+    // encore une copie, qu'il faut jeter — sinon le nouveau patient verrait
+    // les glycémies du précédent jusqu'au prochain démarrage.
+    if (autrePatient) {
+      _oublieLeJournalEnMemoire();
+    }
+
+    await _ecrisReglage(<String, Object?>{'deconnecte': false});
     _signedIn = true;
     notifyListeners();
   }
@@ -200,13 +240,19 @@ class AppState extends ChangeNotifier {
     final ok = account.email == email.trim().toLowerCase() &&
         account.matches(password);
     if (ok) {
+      await _ecrisReglage(<String, Object?>{'deconnecte': false});
       _signedIn = true;
       notifyListeners();
     }
     return ok;
   }
 
-  void signOut() {
+  /// Ferme la session, et retient que le patient l'a voulu.
+  ///
+  /// Les données restent en base : se déconnecter n'est pas effacer. C'est
+  /// « Effacer mes données » qui supprime, et il le dit.
+  Future<void> signOut() async {
+    await _ecrisReglage(<String, Object?>{'deconnecte': true});
     _signedIn = false;
     notifyListeners();
   }
@@ -235,10 +281,7 @@ class AppState extends ChangeNotifier {
   /// `shared_preferences`.
   Future<void> setReminders({required bool enabled}) async {
     _remindersEnabled = enabled;
-    await _store.write(
-      LocalStore.keySettings,
-      <String, Object?>{'rappels': enabled},
-    );
+    await _ecrisReglage(<String, Object?>{'rappels': enabled});
     notifyListeners();
   }
 
