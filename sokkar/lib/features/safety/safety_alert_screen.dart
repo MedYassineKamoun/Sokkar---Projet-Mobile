@@ -102,7 +102,7 @@ class SafetyAlertScreen extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 15,
-                        color: Color(0xFF8A6058),
+                        color: Color(0xFF875E56),
                       ),
                     ),
                   ],
@@ -149,7 +149,7 @@ class SafetyAlertScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   const Text(
                     'Alerte fixe, sans appel à l’IA',
-                    style: TextStyle(fontSize: 13, color: Color(0xFF8A6058)),
+                    style: TextStyle(fontSize: 13, color: Color(0xFF875E56)),
                   ),
                 ],
               ),

@@ -1,9 +1,17 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 /// Palette de Sokkar.
 ///
 /// Les valeurs sont relevées au pixel dans les maquettes du dossier `Pages`,
 /// pas choisies à l'œil : si une maquette change, il faut les réechantillonner.
+///
+/// Une exception, et une seule : quand la couleur relevée ne tient pas le
+/// contraste WCAG AA sur les fonds où elle sert réellement, elle est
+/// assombrie du strict minimum pour passer le seuil. La maquette est une
+/// intention, pas une excuse pour un texte illisible — et un patient qui
+/// consulte sa glycémie en plein soleil est précisément le cas limite.
+/// `test/contrast_test.dart` vérifie chaque paire et tombera si quelqu'un
+/// remet la valeur d'origine.
 abstract final class AppColors {
   /// Bleu nuit : fonds d'en-tête, cartes pleines, titres.
   static const navy = Color(0xFF0F2A57);
@@ -41,11 +49,18 @@ abstract final class AppColors {
   static const borderSurface = Color(0xFFD5E0DA);
 
   /// Alerte de sécurité (écran 07).
-  static const alert = Color(0xFFB8483C);
+  ///
+  /// Maquette : #B8483C, qui ne donnait que 4.27 sur `alertSurface` — or
+  /// c'est le fond des puces du chat et du journal, en petit corps.
+  static const alert = Color(0xFFB1453A);
 
   /// Corail des points hors zone de suivi dans la courbe (maquette 06a) :
   /// il signale sans crier, là où `alert` sert aux vraies alertes.
-  static const alertSoft = Color(0xFFF77F6E);
+  ///
+  /// Maquette : #F77F6E, soit 2.56 sur blanc. Un anneau qui porte une
+  /// information doit tenir 3.0 ; le rayon et l'épaisseur du trait le
+  /// distinguent déjà, mais la couleur ne pouvait pas rester seule en échec.
+  static const alertSoft = Color(0xFFE37565);
   static const alertSurface = Color(0xFFFDE3DE);
 
   /// Pastille des repas dans le résumé du jour.
@@ -56,7 +71,13 @@ abstract final class AppColors {
   static const infoSurface = Color(0xFFDCE8F7);
 
   static const textPrimary = navy;
-  static const textSecondary = Color(0xFF6B7F94);
+
+  /// Texte secondaire — c'est `bodySmall`, donc du 14 px très répandu.
+  ///
+  /// Maquette : #6B7F94. Il échouait sur ses quatre fonds à la fois (3.55
+  /// sur `greenLight`, 3.90 sur le fond menthe, 4.13 sur blanc). Assombri
+  /// de 13 %, il passe partout sans changer de teinte.
+  static const textSecondary = Color(0xFF5D6E81);
 
   /// Couleurs du Nutri-Score, adoucies comme dans la maquette 05.
   static const nutriscore = <String, Color>{
