@@ -780,6 +780,7 @@ class _MealCard extends StatelessWidget {
             child: const Text('Annuler'),
           ),
           FilledButton(
+            style: AppTheme.confirmButton,
             onPressed: () => Navigator.of(dialogContext).pop(
               double.tryParse(controller.text.trim().replaceAll(',', '.')),
             ),

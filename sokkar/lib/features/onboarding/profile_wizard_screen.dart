@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/app_state.dart';
 import '../../models/patient_profile.dart';
 import '../../services/glucose_units.dart';
@@ -180,6 +181,7 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
             Padding(
               padding: const EdgeInsets.all(20),
               child: FilledButton(
+                style: AppTheme.confirmButton,
                 onPressed: _canContinue ? _next : null,
                 child: Text(
                   _step == _stepCount - 1 ? 'Terminer mon profil' : 'Continuer',

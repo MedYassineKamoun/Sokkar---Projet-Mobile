@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sokkar/core/theme/app_colors.dart';
 import 'package:sokkar/core/theme/app_theme.dart';
 
 /// Garde-fou typographique.
@@ -75,5 +76,72 @@ void main() {
       theme.outlinedButtonTheme.style?.textStyle?.resolve(states)?.fontFamily,
       AppTheme.fontFamily,
     );
+  });
+
+  group('Les deux couleurs de bouton des maquettes', () {
+    // Le vert est le défaut du thème ; le bleu nuit valide et fait avancer.
+    // Ce qui peut casser en silence, c'est la fusion : un style de widget
+    // qui ne poserait pas sa couleur laisserait repasser le vert du thème,
+    // et « Continuer » redeviendrait vert sans que rien ne le signale.
+    Future<Color?> fondDuBouton(WidgetTester tester, ButtonStyle? style) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: Center(
+              child: FilledButton(
+                style: style,
+                onPressed: () {},
+                child: const Text('Témoin'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final material = tester.widget<Material>(
+        find
+            .ancestor(of: find.text('Témoin'), matching: find.byType(Material))
+            .first,
+      );
+      return material.color;
+    }
+
+    testWidgets('sans style, le bouton est vert', (tester) async {
+      expect(await fondDuBouton(tester, null), AppColors.green);
+    });
+
+    testWidgets('avec confirmButton, il est bleu nuit', (tester) async {
+      expect(
+        await fondDuBouton(tester, AppTheme.confirmButton),
+        AppColors.navy,
+        reason: 'c\'est la couleur des maquettes 01 et 02a à 02e',
+      );
+    });
+
+    testWidgets('confirmButton garde la police et la hauteur du thème',
+        (tester) async {
+      // Il ne pose que la couleur : tout le reste doit continuer de venir
+      // du thème, sinon on réécrirait le dessin des boutons sans le vouloir.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: Center(
+              child: FilledButton(
+                style: AppTheme.confirmButton,
+                onPressed: () {},
+                child: const Text('Témoin'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final style = DefaultTextStyle.of(
+        tester.element(find.text('Témoin')),
+      ).style;
+      expect(style.fontFamily, AppTheme.fontFamily);
+      expect(style.fontWeight, FontWeight.w700);
+      expect(tester.getSize(find.byType(FilledButton)).height, 56);
+    });
   });
 }

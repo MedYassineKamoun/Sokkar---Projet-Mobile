@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/app_state.dart';
 import '../../models/activity.dart';
 import '../../services/safety_rules.dart';
@@ -154,6 +155,7 @@ class _AddActivitySheetState extends State<AddActivitySheet> {
             ),
             const SizedBox(height: 20),
             FilledButton(
+              style: AppTheme.confirmButton,
               onPressed: _type.text.trim().isEmpty ? null : _save,
               child: const Text('Enregistrer'),
             ),
