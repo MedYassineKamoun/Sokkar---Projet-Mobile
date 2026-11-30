@@ -223,6 +223,26 @@ une alerte court-circuite le modèle. La consigne le lui dit explicitement :
 il ne refait pas ce tri et ne le contredit pas. Un modèle qui se trompe ne
 doit pas pouvoir transformer une hypoglycémie en conseil rassurant.
 
+## Essayer sur un téléphone
+
+Cette machine ne construit ni pour iOS (Flutter ne propose cette cible que
+sur macOS) ni pour Android tant que le SDK Android n'est pas installé. La
+version web, elle, s'ouvre dans le navigateur du téléphone.
+
+```bash
+flutter build web --release --dart-define-from-file=dart_define.json
+python tool/tester_sur_telephone.py
+```
+
+Le script affiche l'adresse à ouvrir — il la cherche au lieu de l'écrire en
+dur, car elle change avec le réseau. Sur le téléphone, même Wi-Fi, puis
+*Partager → Sur l'écran d'accueil* pour l'avoir en plein écran avec son
+icône. Windows demandera d'autoriser Python sur les réseaux privés.
+
+**La clé Gemini est en clair dans un build fait avec
+`--dart-define-from-file`.** À ne servir que sur un réseau de confiance.
+Sans l'option, l'application tourne sur son repli local.
+
 ## Caméra et rappels : ce qui dépend de la plateforme
 
 Deux fonctions ne valent pas partout, et l'application le dit plutôt que de
