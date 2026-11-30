@@ -18,18 +18,28 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description"
+        content="Assistant IA pour les patients diabétiques : repas, activité et suivi de glycémie.">
 
-  <!-- iOS meta tags & icons -->
+  <!--
+    Sans cette ligne, Safari sur iPhone rend la page en largeur bureau
+    (980 px) et l'application apparaît minuscule. Le zoom reste permis :
+    le bloquer ferait échouer le critère WCAG 1.4.4.
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- iOS : l'icône de l'écran d'accueil vient d'ici, pas du manifeste. -->
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="sokkar">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="Sokkar">
+  <link rel="apple-touch-icon" sizes="180x180"
+        href="icons/apple-touch-icon.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>sokkar</title>
+  <title>Sokkar · Votre partenaire IA</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>

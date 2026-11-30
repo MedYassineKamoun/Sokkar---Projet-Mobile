@@ -35,9 +35,20 @@ dependencies:
   sqlite3_flutter_libs: ^0.6.0+eol
   sqlite3: ^3.9.1
 
-  # --- Plus tard ---
-  # mobile_scanner: ^5.2.3   # camera pour le code-barres (F5)
-  #
+  # Lecture du code-barres par la caméra (F5). Android, iOS, macOS et web.
+  # Sur le web, le navigateur n'ouvre la caméra qu'en contexte sécurisé :
+  # HTTPS, ou localhost. Sur http://192.168.x.x elle reste fermée.
+  mobile_scanner: ^7.5.0
+
+  # Rappels (F10). Les notifications programmées existent sur Android et iOS ;
+  # un navigateur ne sait pas les programmer, seulement les afficher sur le
+  # moment. L'écran le dit au patient plutôt que de faire semblant.
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2
+  # Sans le fuseau de l'appareil, `timezone` retombe sur UTC et un rappel
+  # de 8 h partirait à 9 h en Tunisie.
+  flutter_timezone: ^4.1.1
+
   # Firebase n'est volontairement pas utilisé : l'application est entièrement
   # locale. Voir la section « Architecture locale » du README.
 

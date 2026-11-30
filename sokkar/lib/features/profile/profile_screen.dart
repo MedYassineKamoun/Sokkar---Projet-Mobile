@@ -21,6 +21,30 @@ class ProfileScreen extends StatelessWidget {
         ),
       );
 
+  /// Bascule les rappels, et dit ce qui s'est passé.
+  ///
+  /// L'activation peut échouer — le patient refuse l'autorisation système.
+  /// Dans ce cas l'interrupteur doit revenir seul : `setReminders` n'a rien
+  /// changé, donc il suffit de le signaler.
+  Future<void> _toggleRappels(
+    BuildContext context,
+    AppState state, {
+    required bool enabled,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await state.setReminders(enabled: enabled);
+    if (!ok && enabled) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Les notifications sont refusées. Autorisez-les dans les '
+            'réglages de votre téléphone pour recevoir les rappels.',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _erase(BuildContext context) async {
     final state = AppScope.of(context);
     final confirmed = await showDialog<bool>(
@@ -156,9 +180,17 @@ class ProfileScreen extends StatelessWidget {
               _ToggleRow(
                 icon: LucideIcons.bell,
                 title: 'Rappels',
-                subtitle: 'Mesure, repas, activité (optionnel)',
+                subtitle: state.remindersSupported
+                    ? 'Mesure à 8 h, repas à 13 h 30, activité à 18 h 30'
+                    : 'Indisponible dans un navigateur : seule '
+                        'l’application installée sait programmer un rappel.',
                 value: state.remindersEnabled,
-                onChanged: (v) => state.setReminders(enabled: v),
+                // Grisé plutôt qu'inerte : un interrupteur qui s'allume
+                // sans rien programmer promettrait des rappels qui
+                // n'arriveraient jamais.
+                onChanged: state.remindersSupported
+                    ? (v) => _toggleRappels(context, state, enabled: v)
+                    : null,
                 isLast: true,
               ),
             ],
