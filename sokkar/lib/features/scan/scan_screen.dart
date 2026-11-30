@@ -9,12 +9,13 @@ import '../../models/food_product.dart';
 import '../../models/meal.dart';
 import '../../models/patient_profile.dart';
 import '../../widgets/sokkar_logo.dart';
+import 'barcode_camera.dart';
 
 /// Écran 05 : scan d'un produit (F5).
 ///
-/// La caméra n'est pas encore branchée : le code-barres se saisit à la main
-/// ou le produit se cherche par son nom. La recherche tape dans la base
-/// embarquée, donc sans connexion.
+/// Le code-barres se lit à la caméra, se tape à la main, ou le produit se
+/// cherche par son nom. La recherche tape dans la base embarquée, donc
+/// sans connexion.
 ///
 /// Open Food Facts ne fournit pas d'index glycémique : l'avis s'appuie sur
 /// les glucides, les sucres, les fibres et le Nutri-Score (point à corriger
@@ -57,6 +58,18 @@ class _ScanScreenState extends State<ScanScreen> {
       }
       _results = foods.search(query);
     });
+  }
+
+  /// Ouvre la caméra, puis cherche le code lu dans la base embarquée.
+  Future<void> _scanParCamera() async {
+    final code = await BarcodeCameraPage.ouvrir(context);
+    if (code == null || !mounted) {
+      return;
+    }
+    // On remplit le champ : le patient voit ce qui a été lu, et peut le
+    // corriger si l'étiquette était abîmée.
+    _query.text = code;
+    _search(code);
   }
 
   void _rescan() {
@@ -108,6 +121,7 @@ class _ScanScreenState extends State<ScanScreen> {
           _ScanHeader(
             controller: _query,
             onSearch: _search,
+            onCamera: _scanParCamera,
             // Une fois la fiche ouverte, le cadre se réduit pour lui
             // laisser la place.
             compact: selected != null,
@@ -160,11 +174,13 @@ class _ScanHeader extends StatelessWidget {
   const _ScanHeader({
     required this.controller,
     required this.onSearch,
+    required this.onCamera,
     required this.compact,
   });
 
   final TextEditingController controller;
   final ValueChanged<String> onSearch;
+  final VoidCallback onCamera;
   final bool compact;
 
   @override
@@ -208,7 +224,18 @@ class _ScanHeader extends StatelessWidget {
             ],
           ),
           SizedBox(height: compact ? 10 : 16),
-          _ScanFrame(height: compact ? 72 : 118),
+          // Le cadre de visée de la maquette ouvre la caméra. Elle ne
+          // tourne que le temps du scan : un aperçu permanent derrière
+          // l'écran de recherche viderait la batterie pour rien.
+          Semantics(
+            button: true,
+            label: 'Scanner un code-barres avec la caméra',
+            child: InkWell(
+              onTap: onCamera,
+              borderRadius: BorderRadius.circular(18),
+              child: _ScanFrame(height: compact ? 72 : 118),
+            ),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: controller,
@@ -235,7 +262,9 @@ class _ScanHeader extends StatelessWidget {
           if (!compact) ...<Widget>[
             const SizedBox(height: 10),
             const Text(
-              'La caméra viendra plus tard : tapez le code-barres ou le nom',
+              'Touchez le cadre pour scanner, ou tapez le code-barres '
+              'ou le nom',
+              textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white70, fontSize: 14),
             ),
           ],

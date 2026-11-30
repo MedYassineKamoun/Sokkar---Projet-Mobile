@@ -8,6 +8,7 @@ import '../models/meal.dart';
 import '../models/patient_profile.dart';
 import '../services/agent_service.dart';
 import '../services/gemini_agent.dart';
+import '../services/reminders.dart';
 import '../services/glucose_units.dart';
 import '../services/safety_rules.dart';
 import 'database.dart';
@@ -23,12 +24,14 @@ import 'repository.dart';
 /// vivent dans SQLite ; `shared_preferences` ne garde plus que les
 /// préférences d'affichage, ce qui est sa place.
 class AppState extends ChangeNotifier {
-  AppState._(this._store, this._repository, this._foods, this._agent);
+  AppState._(this._store, this._repository, this._foods, this._agent,
+      this._reminders);
 
   final LocalStore _store;
   final SokkarRepository _repository;
   final FoodRepository _foods;
   final SokkarAgent _agent;
+  final Reminders _reminders;
 
   int? _accountId;
   Account? _account;
@@ -48,7 +51,8 @@ class AppState extends ChangeNotifier {
     final store = await LocalStore.open();
     final repository = SokkarRepository(SokkarDatabase());
     final foods = await FoodRepository.load();
-    final state = AppState._(store, repository, foods, SokkarAgent());
+    final state = AppState._(
+        store, repository, foods, SokkarAgent(), Reminders());
 
     // Reprise des données de l'ancienne version, une seule fois.
     await LegacyMigration.run(store, repository);
@@ -63,12 +67,14 @@ class AppState extends ChangeNotifier {
     required SokkarRepository repository,
     required FoodRepository foods,
     SokkarAgent? agent,
+    Reminders? reminders,
   }) async {
     final state = AppState._(
       store,
       repository,
       foods,
       agent ?? SokkarAgent(),
+      reminders ?? Reminders(),
     );
     await state._restore();
     return state;
@@ -277,12 +283,31 @@ class AppState extends ChangeNotifier {
     await saveProfile(profile.copyWith(preferredUnit: unit));
   }
 
+  /// Un rappel programmé est-il possible ici ? Faux dans un navigateur.
+  bool get remindersSupported => Reminders.supportes;
+
+  /// Active ou coupe les rappels quotidiens (F10).
+  ///
   /// Préférence d'affichage, pas une donnée de santé : elle reste dans
   /// `shared_preferences`.
-  Future<void> setReminders({required bool enabled}) async {
+  ///
+  /// Rend `false` si l'activation n'a pas abouti — plateforme incapable de
+  /// programmer, ou autorisation refusée. L'interrupteur doit alors revenir
+  /// en arrière : le laisser allumé promettrait des rappels qui n'arriveront
+  /// jamais.
+  Future<bool> setReminders({required bool enabled}) async {
+    if (enabled) {
+      final ok = await _reminders.activer();
+      if (!ok) {
+        return false;
+      }
+    } else {
+      await _reminders.desactiver();
+    }
     _remindersEnabled = enabled;
     await _ecrisReglage(<String, Object?>{'rappels': enabled});
     notifyListeners();
+    return true;
   }
 
   // --- Journal (F8, F9, F4) ---

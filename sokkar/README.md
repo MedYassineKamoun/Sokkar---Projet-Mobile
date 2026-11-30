@@ -69,7 +69,9 @@ lib/
     agent_prompt.dart    consigne système — du texte, pas du code
     agent_tools.dart     déclaration des outils et leurs bornes
     gemini_agent.dart    appel à l'API Gemini
+    reminders.dart       rappels quotidiens (F10)
   features/        un dossier par écran (01 à 08)
+    scan/barcode_camera.dart  lecture du code-barres (F5)
   widgets/
     main_shell.dart       navigation à 4 onglets + scan au centre
     segmented_picker.dart sélecteur à segments des maquettes
@@ -81,7 +83,7 @@ web/
   sqlite3.wasm     indispensable à la version web
 tool/
   extraire_aliments.py  régénère assets/aliments.json
-test/              117 tests
+test/              135 tests
 ```
 
 ## Trois règles à ne pas casser
@@ -221,6 +223,37 @@ une alerte court-circuite le modèle. La consigne le lui dit explicitement :
 il ne refait pas ce tri et ne le contredit pas. Un modèle qui se trompe ne
 doit pas pouvoir transformer une hypoglycémie en conseil rassurant.
 
+## Caméra et rappels : ce qui dépend de la plateforme
+
+Deux fonctions ne valent pas partout, et l'application le dit plutôt que de
+faire semblant.
+
+**La caméra (F5).** Le cadre de visée de l'écran de scan ouvre la caméra en
+plein écran ; elle ne tourne que le temps du scan. Seuls les formats des
+produits de supermarché sont lus (EAN-13, EAN-8, UPC-A, UPC-E) : restreindre
+accélère la détection et évite qu'un QR code traînant dans le champ soit lu à
+la place de l'étiquette.
+
+Dans un navigateur, la caméra ne s'ouvre qu'en **contexte sécurisé** : HTTPS,
+ou `localhost`. Sur `http://192.168.x.x` elle reste fermée quelle que soit
+l'autorisation accordée — c'est une règle du navigateur, pas un défaut de
+l'application. L'écran l'explique au lieu d'afficher une erreur muette, et le
+code-barres reste tapable à la main.
+
+**Les rappels (F10).** Trois notifications quotidiennes : glycémie à 8 h,
+repas à 13 h 30, activité à 18 h 30. Elles invitent à noter, jamais à agir —
+une notification est écrite des heures avant d'être lue et ne connaît pas la
+glycémie du moment ; tout conseil supposerait un contexte qu'elle n'a pas.
+Un test vérifie qu'aucun rappel ne contient de verbe de conseil.
+
+`zonedSchedule` lève `UnsupportedError` sur le web : un navigateur ne sait pas
+programmer une notification. L'interrupteur du profil est donc grisé, avec la
+raison écrite à côté.
+
+Le mode d'alarme Android est volontairement **inexact** : le mode exact
+réclame une autorisation supplémentaire depuis Android 12, et un rappel qui
+arrive à 8 h 05 remplit exactement le même rôle.
+
 ## Base de données
 
 Tout est dans **SQLite**, sur l'appareil, via `drift`. Le schéma est dans
@@ -341,7 +374,7 @@ sans la résolution de conflits. `Repository` est la couture prévue pour ça.
 flutter test
 ```
 
-117 tests : seuils d'alerte aux bornes exactes, conversions d'unités, compte
+135 tests : seuils d'alerte aux bornes exactes, conversions d'unités, compte
 local, repérage des symptômes, lectures et écritures du dépôt SQLite, tour
 complet d'appel d'outil chez l'agent, typographie des boutons, et contraste
 des couleurs sur les fonds où elles servent.
@@ -363,19 +396,17 @@ cahier des charges, section 13).
 | F2 | Profil en 5 écrans | fait, modifiable depuis l'onglet Profil |
 | F3 | Chat avec l'agent | fait, Gemini ou repli local |
 | F4 | Repas en texte libre et estimation | fait, correction possible |
-| F5 | Fiche produit et avis | recherche par nom ou code-barres ; **caméra non branchée** |
+| F5 | Fiche produit et avis | fait — caméra, code-barres tapé, ou nom |
 | F6 | Conseils sportifs | fait, dans le chat et à la saisie d'activité |
 | F7 | Alertes de sécurité | fait, déclenchées aussi à la saisie d'une mesure |
 | F8 | Journal de glycémie | fait, avec graphique et conversion d'unités |
 | F9 | Journal d'activités | fait |
-| F10 | Rappels | interrupteur seulement, pas de notification |
+| F10 | Rappels | fait sur mobile ; un navigateur ne sait pas programmer |
 
 ## Reste à faire
 
 Fonctionnalités :
 
-- Scan du code-barres par la caméra (`mobile_scanner`)
-- Notifications pour les rappels (F10)
 - Compléter `assets/aliments.json` : l'extraction s'est arrêtée à 666 produits
   sur environ 4 000 (Open Food Facts a limité le débit)
 

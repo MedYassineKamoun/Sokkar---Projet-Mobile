@@ -1,11 +1,11 @@
 {
-    "name": "sokkar",
-    "short_name": "sokkar",
+    "name": "Sokkar · Votre partenaire IA",
+    "short_name": "Sokkar",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F4FAF7",
+    "theme_color": "#0F2A57",
+    "description": "Assistant IA pour les patients diabétiques : repas, activité et suivi de glycémie.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
