@@ -66,5 +66,11 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- Sans cette phrase, iOS refuse l'acces a la camera et l'App Store
+	     rejette l'application. Elle est montree au patient au moment de la
+	     demande : elle doit dire a quoi sert la camera, et rien d'autre. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Sokkar utilise la caméra pour lire le code-barres d’un produit et afficher sa fiche nutritionnelle.</string>
 </dict>
 </plist>
+

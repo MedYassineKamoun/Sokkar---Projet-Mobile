@@ -6,12 +6,19 @@ plugins {
 
 android {
     namespace = "tn.indp2a.sokkar"
-    compileSdk = flutter.compileSdkVersion
+    // `flutter_local_notifications` exige 37 au minimum. Fixé ici plutôt que
+    // laissé à `flutter.compileSdkVersion`, qui peut être plus bas selon la
+    // version du SDK Flutter installée.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Le « desugaring » rend disponibles sur les vieux Android les
+        // classes de date de Java 8. `flutter_local_notifications` s'en sert
+        // pour programmer les rappels ; sans cela, la compilation échoue.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -36,6 +43,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+}
+
+dependencies {
+    // La bibliothèque qui accompagne `isCoreLibraryDesugaringEnabled`.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 kotlin {
