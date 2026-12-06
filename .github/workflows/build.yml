@@ -21,6 +21,17 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
+      - name: Configurer la signature
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/sokkar-release.jks
+          cat > android/key.properties <<EOF
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=sokkar
+          storeFile=sokkar-release.jks
+          EOF
+      - run: flutter build apk --release --no-tree-shake-icons --obfuscate --split-debug-info=build/debug-info
+      
       - run: flutter build apk --release --no-tree-shake-icons
       - uses: actions/upload-artifact@v4
         with:
