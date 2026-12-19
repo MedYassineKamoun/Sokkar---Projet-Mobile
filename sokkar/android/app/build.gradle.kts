@@ -9,7 +9,14 @@ android {
     // `flutter_local_notifications` exige 37 au minimum. Fixé ici plutôt que
     // laissé à `flutter.compileSdkVersion`, qui peut être plus bas selon la
     // version du SDK Flutter installée.
+    //
+    // Le numéro mineur n'est pas décoratif : le dépôt Google ne publie plus
+    // de plateforme nommée `android-37`, mais `android-37.0`, `37.1` et
+    // `37.2`. Sans cette ligne, la tâche de desugaring cherche un dossier
+    // `android-37` qui n'existe nulle part et la construction échoue, alors
+    // même que la 37.0 est installée.
     compileSdk = 37
+    compileSdkMinor = 0
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
