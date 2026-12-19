@@ -79,15 +79,30 @@ class _SigninScreenState extends State<SigninScreen> {
                 ),
               ),
             ),
-            if (Navigator.of(context).canPop())
+            // Le pendant du lien « Déjà un compte ? » de l'inscription.
+            // Inutile quand il n'y a aucun compte : la carte affiche alors
+            // déjà son propre bouton de création.
+            if (hasAccount)
               TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
-                  'Retour',
-                  style: TextStyle(
-                    color: AppColors.green,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const SignupScreen()),
+                ),
+                child: RichText(
+                  text: const TextSpan(
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: AppColors.textSecondary,
+                    ),
+                    children: <InlineSpan>[
+                      TextSpan(text: 'Pas encore de compte ? '),
+                      TextSpan(
+                        text: 'Créer un compte',
+                        style: TextStyle(
+                          color: AppColors.green,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -161,16 +176,11 @@ class _NoAccount extends StatelessWidget {
         const SizedBox(height: 18),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
-          onPressed: () {
-            final navigator = Navigator.of(context);
-            if (navigator.canPop()) {
-              navigator.pop();
-            } else {
-              navigator.pushReplacement(
-                MaterialPageRoute<void>(builder: (_) => const SignupScreen()),
-              );
-            }
-          },
+          // `push` et non `pushReplacement` : la connexion est la racine
+          // depuis laquelle on part, il faut pouvoir y revenir.
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SignupScreen()),
+          ),
           child: const Text('Créer mon compte'),
         ),
       ],

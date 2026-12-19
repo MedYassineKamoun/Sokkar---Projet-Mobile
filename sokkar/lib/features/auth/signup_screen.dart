@@ -40,12 +40,18 @@ class _SignupScreenState extends State<SignupScreen> {
     // Compte local : le mot de passe n'est stocké que sous forme d'empreinte,
     // et la date du consentement est enregistrée avec lui (F1).
     //
-    // Pas de navigation ici : c'est `_Root` qui décide de l'écran à afficher
-    // selon l'état. Sinon, une déconnexion ne ramènerait nulle part.
+    // C'est `_Root` qui décide de l'écran suivant, selon l'état — jamais
+    // une navigation en dur, sinon une déconnexion ne ramènerait nulle
+    // part. Mais cet écran-ci est empilé par-dessus la connexion : il faut
+    // le refermer, sans quoi il resterait affiché devant le nouvel écran.
+    final navigator = Navigator.of(context);
     await AppScope.of(context).signUp(
       email: _email.text,
       password: _password.text,
     );
+    if (navigator.canPop()) {
+      navigator.pop();
+    }
   }
 
   @override
@@ -119,10 +125,22 @@ class _SignupScreenState extends State<SignupScreen> {
                 ),
               ),
             ),
+            // L'inscription s'ouvre maintenant par-dessus la connexion :
+            // y « revenir » se fait en refermant, pas en empilant un
+            // deuxième écran de connexion sur le premier.
             TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const SigninScreen()),
-              ),
+              onPressed: () {
+                final navigator = Navigator.of(context);
+                if (navigator.canPop()) {
+                  navigator.pop();
+                } else {
+                  navigator.push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SigninScreen(),
+                    ),
+                  );
+                }
+              },
               child: RichText(
                 text: const TextSpan(
                   style: TextStyle(fontSize: 16, color: AppColors.textSecondary),

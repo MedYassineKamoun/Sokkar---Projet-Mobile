@@ -135,6 +135,25 @@ Les modèles les plus demandés renvoient par ailleurs des 503 « forte
 demande » par intermittence. L'application relance deux fois avant de
 basculer sur le repli local ; si cela persiste, changez de modèle.
 
+Ces épisodes peuvent être francs : le 20/12/2026, toute la famille `flash`
+était injoignable pendant près d'une heure — 503, puis des requêtes qui ne
+revenaient plus du tout, y compris pour une question de cinq mots. Rien à
+corriger dans l'application ce jour-là, et c'est précisément pour cela que
+le repli compte.
+
+Donc, dans `SokkarAgent` et `GeminiAgent` :
+
+- un appel qui dépasse **30 secondes** est abandonné, et **n'est pas
+  relancé** : relancer une attente, c'est la doubler, et le patient a déjà
+  trop attendu ;
+- **toute** erreur bascule sur le repli local, pas seulement une
+  `AgentUnavailable`. Une coupure réseau ou un défaut imprévu remontait
+  jusqu'à l'écran de chat, qui restait sur son rond tournant sans jamais
+  répondre ni expliquer ;
+- la réponse locale porte toujours la raison, en petits caractères sous le
+  message : « Réponse locale : le modèle n'a pas répondu en 30 secondes. »
+  Le patient doit savoir qui lui parle.
+
 Pour voir ce que votre clé accepte :
 
 ```bash
@@ -352,6 +371,44 @@ Le mot de passe n'est pas stocké en clair : `Account` garde une empreinte
 SHA-256 avec un sel aléatoire par compte. Ce n'est pas une authentification
 sérieuse — quelqu'un qui a accès à l'appareil contourne tout cela. C'est
 suffisant pour le MVP, pas pour un usage réel.
+
+## Compte de démonstration
+
+À la toute première ouverture, l'application s'installe avec un patient
+déjà complet. On s'y connecte comme à n'importe quel compte :
+
+| Adresse | Mot de passe |
+| --- | --- |
+| `demo@sokkar.tn` | `demo2026` |
+
+Rien ne le distingue d'un compte ordinaire une fois ouvert : trois semaines
+de mesures, des repas, des activités et quatre conversations, dont une
+alerte d'hypoglycémie. Le questionnaire de profil est déjà répondu, donc la
+connexion mène droit à l'accueil.
+
+`AppState.installeLaDemonstration` le pose au démarrage et s'arrête net si
+un compte existe déjà, quel qu'il soit : elle ne remplace jamais un patient
+réel et ne se rejoue pas. Elle laisse la session **fermée**, pour que
+l'application s'ouvre bien sur l'écran de connexion.
+
+Ces identifiants ne protègent rien et n'ont pas à être cachés : ils ne
+donnent accès qu'à des données inventées, sur la machine de celui qui les
+tape. Créer son propre compte remplace celui-ci, comme n'importe quelle
+inscription avec une autre adresse — c'est la règle « un appareil, un
+patient ». Après un effacement complet, le compte de démonstration
+réapparaît au démarrage suivant, puisque l'appareil est redevenu vierge.
+
+Les chiffres ne sont pas écrits à la main. Les glucides d'un repas sont
+calculés depuis la base d'aliments, comme le fait la feuille de saisie, et
+les réponses du chat sortent de l'agent local et de `SafetyRules`. Un repas
+dont les aliments manquent à la base reste sans estimation, ce que le
+journal affiche très bien : mieux vaut pas de chiffre qu'un chiffre faux.
+
+Le journal est daté par rapport à l'instant du chargement, donc l'historique
+est toujours frais. Une réserve d'honnêteté : les entrées « du jour »
+suivent l'heure réelle, si bien qu'une démonstration faite très tôt le matin
+montrera peu de choses dans « Résumé du jour » — comme le journal d'un vrai
+patient à la même heure.
 
 ## Écarts assumés par rapport au cahier des charges
 

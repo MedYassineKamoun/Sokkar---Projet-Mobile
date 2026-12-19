@@ -390,8 +390,7 @@ IconData _activityIcon(String type) {
 
 /// La couleur suit l'intensité : dans la maquette 06c, la pastille d'une
 /// activité et sa puce d'intensité sont relevées de la même couleur.
-Color _intensityBackground(ActivityIntensity intensity) =>
-    switch (intensity) {
+Color _intensityBackground(ActivityIntensity intensity) => switch (intensity) {
       ActivityIntensity.light => AppColors.greenLight,
       ActivityIntensity.moderate => AppColors.infoSurface,
       ActivityIntensity.intense => AppColors.alertSurface,
@@ -520,120 +519,165 @@ class _GlucoseChart extends StatelessWidget {
     final minY = <double>[...values, low].reduce((a, b) => a < b ? a : b);
     final maxY = <double>[...values, high].reduce((a, b) => a > b ? a : b);
     final margin = (maxY - minY) * 0.22 + 0.01;
+    final bas = minY - margin;
+    final haut = maxY + margin;
 
-    return LineChart(
-      LineChartData(
-        minX: -0.3,
-        maxX: 6.3,
-        minY: minY - margin,
-        maxY: maxY + margin,
-        gridData: const FlGridData(show: false),
-        borderData: FlBorderData(show: false),
-        titlesData: FlTitlesData(
-          leftTitles: const AxisTitles(),
-          topTitles: const AxisTitles(),
-          rightTitles: const AxisTitles(),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 26,
-              interval: 1,
-              getTitlesWidget: (value, meta) {
-                final index = value.round();
-                if (index < 0 || index > 6 || (value - index).abs() > 0.01) {
-                  return const SizedBox.shrink();
-                }
-                final day = now.subtract(Duration(days: 6 - index));
-                return Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _dayLetters[day.weekday - 1],
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight:
-                          index == 6 ? FontWeight.w700 : FontWeight.w400,
-                      color: index == 6
-                          ? AppColors.navy
-                          : AppColors.textSecondary,
+    // La bande de suivi est posée ici, derrière le graphique, et non par
+    // `rangeAnnotations` : fl_chart ne sait tracer qu'un rectangle à angles
+    // vifs, là où la maquette l'arrondit. Les deux doivent rester d'accord,
+    // donc la conversion valeur → pixel reprend exactement les bornes
+    // passées au graphique, et retranche la place réservée aux initiales
+    // des jours (`reservedSize` plus bas).
+    const placeDesJours = 26.0;
+
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final hauteurTrace = contraintes.maxHeight - placeDesJours;
+        double enPixels(double valeur) =>
+            (haut - valeur) / (haut - bas) * hauteurTrace;
+
+        return Stack(
+          children: <Widget>[
+            Positioned(
+              left: 0,
+              right: 0,
+              top: enPixels(high),
+              height: enPixels(low) - enPixels(high),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.greenLight,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+            LineChart(
+              LineChartData(
+                minX: -0.3,
+                maxX: 6.3,
+                minY: bas,
+                maxY: haut,
+                gridData: const FlGridData(show: false),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  leftTitles: const AxisTitles(),
+                  topTitles: const AxisTitles(),
+                  rightTitles: const AxisTitles(),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 26,
+                      interval: 1,
+                      getTitlesWidget: (value, meta) {
+                        final index = value.round();
+                        if (index < 0 ||
+                            index > 6 ||
+                            (value - index).abs() > 0.01) {
+                          return const SizedBox.shrink();
+                        }
+                        final day = now.subtract(Duration(days: 6 - index));
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            _dayLetters[day.weekday - 1],
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: index == 6
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                              color: index == 6
+                                  ? AppColors.navy
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-        ),
-        lineTouchData: LineTouchData(
-          touchTooltipData: LineTouchTooltipData(
-            getTooltipItems: (touched) => touched
-                .map(
-                  (s) => LineTooltipItem(
-                    '${s.y.toStringAsFixed(unit.decimals).replaceAll('.', ',')}'
-                    ' ${unit.label}',
-                    const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                )
-                .toList(),
-          ),
-        ),
-        // La zone de suivi : une bande pleine, comme dans la maquette, et
-        // non un fond qui couvre tout le graphique.
-        rangeAnnotations: RangeAnnotations(
-          horizontalRangeAnnotations: <HorizontalRangeAnnotation>[
-            HorizontalRangeAnnotation(
-              y1: low,
-              y2: high,
-              color: AppColors.greenLight,
-            ),
-          ],
-        ),
-        // Le libellé se pose en haut à gauche de la bande. Le trait qui le
-        // porte est transparent : seule l'étiquette doit se voir.
-        extraLinesData: ExtraLinesData(
-          horizontalLines: <HorizontalLine>[
-            HorizontalLine(
-              y: high,
-              color: Colors.transparent,
-              strokeWidth: 0,
-              label: HorizontalLineLabel(
-                show: true,
-                alignment: Alignment.bottomLeft,
-                padding: const EdgeInsets.only(left: 4, top: 2),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.green,
                 ),
-                labelResolver: (_) => 'zone de suivi',
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipItems: (touched) => touched
+                        .map(
+                          (s) => LineTooltipItem(
+                            '${s.y.toStringAsFixed(unit.decimals).replaceAll('.', ',')}'
+                            ' ${unit.label}',
+                            const TextStyle(color: Colors.white, fontSize: 12),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+                // Le libellé se pose en haut à gauche de la bande. Le trait qui le
+                // porte est transparent : seule l'étiquette doit se voir.
+                extraLinesData: ExtraLinesData(
+                  horizontalLines: <HorizontalLine>[
+                    HorizontalLine(
+                      y: high,
+                      color: Colors.transparent,
+                      strokeWidth: 0,
+                      label: HorizontalLineLabel(
+                        show: true,
+                        alignment: Alignment.bottomLeft,
+                        padding: const EdgeInsets.only(left: 4, top: 2),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.green,
+                        ),
+                        labelResolver: (_) => 'zone de suivi',
+                      ),
+                    ),
+                  ],
+                ),
+                lineBarsData: <LineChartBarData>[
+                  LineChartBarData(
+                    spots: spots,
+                    // Courbe adoucie plutôt que ligne brisée. `preventCurveOverShooting`
+                    // empêche le lissage de dépasser sous un creux marqué, ce qui
+                    // dessinerait une glycémie plus basse qu'aucune mesure relevée.
+                    isCurved: true,
+                    curveSmoothness: 0.28,
+                    preventCurveOverShooting: true,
+                    color: AppColors.green,
+                    barWidth: 3.5,
+                    isStrokeCapRound: true,
+                    isStrokeJoinRound: true,
+                    // Le dégradé sous la courbe donne du corps au tracé sans
+                    // masquer la bande de suivi : il s'éteint avant le bas.
+                    belowBarData: BarAreaData(
+                      show: true,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: <Color>[
+                          AppColors.green.withValues(alpha: 0.22),
+                          AppColors.green.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                    dotData: FlDotData(
+                      getDotPainter: (spot, _, __, ___) {
+                        // Un point sorti de la zone de suivi est plein corail : il
+                        // doit sauter aux yeux. Les autres sont des pastilles
+                        // blanches cerclées de vert, comme dans la maquette.
+                        final outside = spot.y < low || spot.y > high;
+                        return FlDotCirclePainter(
+                          radius: outside ? 6.5 : 5.5,
+                          color: outside ? AppColors.alertSoft : Colors.white,
+                          strokeColor: outside ? Colors.white : AppColors.green,
+                          strokeWidth: outside ? 2.5 : 3,
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
-        ),
-        lineBarsData: <LineChartBarData>[
-          LineChartBarData(
-            spots: spots,
-            isCurved: false,
-            color: AppColors.green,
-            barWidth: 3,
-            dotData: FlDotData(
-              getDotPainter: (spot, _, __, ___) {
-                // Un point hors de la zone de suivi se signale par un anneau
-                // corail ; les autres restent verts.
-                final outside = spot.y < low || spot.y > high;
-                return FlDotCirclePainter(
-                  radius: outside ? 6 : 5,
-                  color: Colors.white,
-                  strokeColor:
-                      outside ? AppColors.alertSoft : AppColors.green,
-                  strokeWidth: outside ? 4 : 2.5,
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
-
 }
 
 // ------------------------------------------------------------------ repas

@@ -12,6 +12,7 @@ import '../services/reminders.dart';
 import '../services/glucose_units.dart';
 import '../services/safety_rules.dart';
 import 'database.dart';
+import 'demo_data.dart';
 import 'food_repository.dart';
 import 'journal_tools.dart';
 import 'local_store.dart';
@@ -57,7 +58,40 @@ class AppState extends ChangeNotifier {
     // Reprise des données de l'ancienne version, une seule fois.
     await LegacyMigration.run(store, repository);
     await state._restore();
+    await state.installeLaDemonstration();
     return state;
+  }
+
+  /// Met le compte de démonstration sur un appareil encore vierge.
+  ///
+  /// Appelée au démarrage : à la toute première ouverture, l'application
+  /// contient déjà un patient complet, auquel on se connecte comme à
+  /// n'importe quel compte. Rien d'autre ne le distingue.
+  ///
+  /// Ne fait rien dès qu'un compte existe, quel qu'il soit — elle ne
+  /// remplace jamais un patient réel, et ne se rejoue pas à chaque
+  /// démarrage.
+  ///
+  /// La session reste fermée : `deconnecte` est écrit *avant* le
+  /// chargement, dont le `_restore` final relit les réglages. Sans cela
+  /// l'application s'ouvrirait directement sur le journal du patient
+  /// fictif, sans jamais montrer l'écran de connexion.
+  @visibleForTesting
+  Future<bool> installeLaDemonstration() async {
+    if (_account != null) {
+      return false;
+    }
+    _accountId = await _repository.saveAccount(
+      Account.create(
+        email: JeuDeDemonstration.email,
+        password: JeuDeDemonstration.motDePasse,
+        consentGivenAt: DateTime.now(),
+      ),
+    );
+    _account = await _repository.loadAccount();
+    await _ecrisReglage(<String, Object?>{'deconnecte': true});
+    await chargerJeuDeDemonstration();
+    return true;
   }
 
   /// Pour les tests : un état sur une base fournie, sans reprise.
@@ -91,11 +125,12 @@ class AppState extends ChangeNotifier {
       _meals = await _repository.loadMeals(id);
       _activities = await _repository.loadActivities(id);
       _conversations = await _repository.loadConversations(id);
-      // On rouvre la dernière conversation : c'est celle que le patient
-      // vient de quitter.
-      if (_conversations.isNotEmpty) {
-        await _openConversation(_conversations.first.id, notify: false);
-      }
+      // Le chat s'ouvre sur une conversation neuve, jamais sur la
+      // dernière : on arrive avec une question du moment, pas pour
+      // reprendre celle d'avant-hier. Les anciennes restent à portée de
+      // main dans « Mes conversations ».
+      _conversationId = null;
+      _chat = <ChatMessage>[];
     }
 
     final settings = _store.readObject(LocalStore.keySettings);
@@ -229,6 +264,14 @@ class AppState extends ChangeNotifier {
       _oublieLeJournalEnMemoire();
     }
 
+    // Le compte de démonstration arrive rempli : c'est tout son intérêt.
+    // Avant d'ouvrir la session, pour que l'application n'apparaisse
+    // jamais à moitié remplie — sinon on verrait le questionnaire vide le
+    // temps du chargement, puis l'accueil surgir tout seul.
+    if (account.email == JeuDeDemonstration.email) {
+      await chargerJeuDeDemonstration();
+    }
+
     await _ecrisReglage(<String, Object?>{'deconnecte': false});
     _signedIn = true;
     notifyListeners();
@@ -240,6 +283,7 @@ class AppState extends ChangeNotifier {
     required String password,
   }) async {
     final account = _account;
+
     if (account == null) {
       return false;
     }
@@ -599,6 +643,162 @@ class AppState extends ChangeNotifier {
     _remindersEnabled = false;
     _signedIn = false;
     notifyListeners();
+  }
+
+  // --- Démonstration ---
+
+  /// Vrai quand le patient n'a encore rien noté.
+  ///
+  /// Conditionne l'offre de charger le jeu de démonstration : elle ne doit
+  /// apparaître que sur un journal vierge.
+  bool get journalVide =>
+      _readings.isEmpty && _meals.isEmpty && _activities.isEmpty;
+
+  /// Remplit le journal avec le patient fictif de [JeuDeDemonstration].
+  ///
+  /// Rend `false` sans rien faire si le journal n'est pas vide : ce
+  /// chargement ne doit jamais pouvoir écraser les données d'un vrai
+  /// patient, même si l'interface laissait passer le bouton.
+  ///
+  /// Les glucides des repas et les réponses du chat ne sont pas recopiés
+  /// d'une liste : ils sont produits ici par l'agent local et par les
+  /// règles de sécurité, c'est-à-dire par le code que l'application exécute
+  /// pour de vrai. Un historique fabriqué à la main montrerait des réponses
+  /// que Sokkar ne sait pas donner.
+  Future<bool> chargerJeuDeDemonstration() async {
+    final id = _accountId;
+    if (id == null || !journalVide) {
+      return false;
+    }
+    final maintenant = DateTime.now();
+    const agent = LocalAgent();
+
+    await saveProfile(JeuDeDemonstration.profil);
+
+    for (final mesure in JeuDeDemonstration.mesures(maintenant)) {
+      await _repository.addReading(id, mesure);
+    }
+    for (final activite in JeuDeDemonstration.activites(maintenant)) {
+      await _repository.addActivity(id, activite);
+    }
+
+    // Les glucides sont calculés comme le fait la feuille de saisie :
+    // glucides pour 100 g du produit réel, ramenés à la portion. Aucun
+    // chiffre n'est écrit à la main, et un repas dont les aliments ne sont
+    // pas dans la base reste sans estimation — ce que l'application
+    // affiche très bien.
+    for (final repas in JeuDeDemonstration.repas(maintenant)) {
+      await _repository.addMeal(
+        id,
+        repas.copyWith(estimatedCarbsG: _glucidesDe(repas.description)),
+      );
+    }
+
+    final mesures = await _repository.loadReadings(id);
+    GlucoseReading? derniereAvant(DateTime instant) {
+      final avant = mesures.where((m) => !m.takenAt.isAfter(instant));
+      if (avant.isEmpty) {
+        return null;
+      }
+      return avant.reduce((a, b) => a.takenAt.isAfter(b.takenAt) ? a : b);
+    }
+
+    for (final c in JeuDeDemonstration.conversations) {
+      // Ramenée dans le passé, et non sautée. Chargé à huit heures du
+      // matin, le jeu plaçait une conversation « aujourd'hui à 14 h »
+      // dans le futur et la laissait tomber : l'historique du chat
+      // perdait un échange selon l'heure de la démonstration.
+      final prevu = DateTime(maintenant.year, maintenant.month, maintenant.day)
+          .subtract(Duration(days: c.recul))
+          .add(Duration(hours: c.heure));
+      final quand = prevu.isAfter(maintenant)
+          ? maintenant.subtract(const Duration(hours: 2))
+          : prevu;
+      final conversationId =
+          await _repository.createConversation(id, title: c.titre);
+      await _repository.addMessage(
+        conversationId,
+        ChatMessage(
+          role: ChatRole.patient,
+          text: c.question,
+          sentAt: quand,
+        ),
+      );
+      final reponse = await agent.ask(
+        c.question,
+        AgentContext(
+          profile: JeuDeDemonstration.profil,
+          readings: mesures,
+          foods: _foods,
+        ),
+      );
+      await _repository.addMessage(
+        conversationId,
+        ChatMessage(
+          role: ChatRole.agent,
+          text: reponse.text,
+          sentAt: quand.add(const Duration(seconds: 4)),
+        ),
+      );
+    }
+
+    // La conversation du jour de l'hypoglycémie. Ici la réponse ne vient
+    // pas de l'agent : les règles de sécurité s'interposent avant lui, et
+    // c'est précisément ce que cette conversation doit montrer.
+    const alerte = JeuDeDemonstration.conversationAlerte;
+    final quandAlerte =
+        DateTime(maintenant.year, maintenant.month, maintenant.day)
+            .subtract(
+                const Duration(days: JeuDeDemonstration.reculHypoglycemie))
+            .add(Duration(hours: alerte.heure, minutes: alerte.minute));
+    final conversationId =
+        await _repository.createConversation(id, title: alerte.titre);
+    await _repository.addMessage(
+      conversationId,
+      ChatMessage(
+        role: ChatRole.patient,
+        text: alerte.question,
+        sentAt: quandAlerte,
+      ),
+    );
+    final verdict = SafetyRules.check(
+      profile: JeuDeDemonstration.profil,
+      reading: derniereAvant(quandAlerte),
+      symptoms: detectSymptoms(alerte.question),
+    );
+    await _repository.addMessage(
+      conversationId,
+      ChatMessage(
+        role: ChatRole.agent,
+        text: verdict.message,
+        sentAt: quandAlerte.add(const Duration(seconds: 1)),
+        isSafetyAlert: true,
+      ),
+    );
+
+    await _restore();
+    return true;
+  }
+
+  /// Les glucides d'un repas du jeu de démonstration, ou `null`.
+  ///
+  /// Même calcul que la feuille de saisie : `glucides100g × grammes / 100`,
+  /// sur le produit réel trouvé dans la base. Rend `null` dès qu'un aliment
+  /// manque, plutôt qu'un total amputé qui passerait pour complet.
+  double? _glucidesDe(String description) {
+    final portions = JeuDeDemonstration.portionsDe[description];
+    if (portions == null) {
+      return null;
+    }
+    var total = 0.0;
+    for (final p in portions) {
+      final trouve = _foods.search(p.aliment, limit: 1);
+      if (trouve.isEmpty) {
+        return null;
+      }
+      total += trouve.first.carbs100g * p.grammes / 100;
+    }
+    return total.roundToDouble();
   }
 }
 

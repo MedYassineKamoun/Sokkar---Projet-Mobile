@@ -4,7 +4,6 @@ import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'data/app_state.dart';
 import 'features/auth/signin_screen.dart';
-import 'features/auth/signup_screen.dart';
 import 'features/onboarding/profile_wizard_screen.dart';
 import 'widgets/main_shell.dart';
 
@@ -35,9 +34,11 @@ class _Root extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    if (!state.hasAccount) {
-      return const SignupScreen();
-    }
+    // La connexion est la porte d'entrée, toujours : c'est l'écran qu'on
+    // attend en ouvrant une application. L'inscription s'ouvre par-dessus,
+    // depuis le lien qu'il porte. Quand l'appareil n'a aucun compte — après
+    // un effacement — l'écran de connexion le dit et renvoie au même
+    // endroit, plutôt que de court-circuiter la navigation.
     if (!state.isSignedIn) {
       return const SigninScreen();
     }

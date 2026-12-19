@@ -29,14 +29,6 @@ class _ChatScreenState extends State<ChatScreen> {
   final _focus = FocusNode();
   bool _sending = false;
 
-  /// Amorces de la maquette : elles pré-remplissent le champ, elles
-  /// n'envoient pas seules.
-  static const _starters = <String, String>{
-    'Voilà ma glycémie': 'Voilà ma glycémie : ',
-    'J’ai mangé…': 'J’ai mangé ',
-    'Est-ce grave ?': 'Est-ce grave ? ',
-  };
-
   @override
   void dispose() {
     _input.dispose();
@@ -115,23 +107,6 @@ class _ChatScreenState extends State<ChatScreen> {
                 if (messages.isEmpty) _WelcomeChat(onPick: _prefill),
                 for (final message in messages) _Bubble(message: message),
                 if (_sending) const _Typing(),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: <Widget>[
-                for (final entry in _starters.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _Starter(
-                      label: entry.key,
-                      onTap: () => _prefill(entry.value),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -630,37 +605,6 @@ class _AgentText extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: blocks,
-    );
-  }
-}
-
-class _Starter extends StatelessWidget {
-  const _Starter({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 13),
-        decoration: BoxDecoration(
-          color: AppColors.infoSurface,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: AppColors.navy,
-          ),
-        ),
-      ),
     );
   }
 }
