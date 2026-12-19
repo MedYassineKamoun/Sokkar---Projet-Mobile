@@ -293,4 +293,24 @@ void main() {
     expect(reply.text, isNotEmpty);
     expect(reply.notice, contains('Réponse locale'));
   });
+
+  test('une panne imprévue bascule aussi sur le repli local', () async {
+    // Pas une `AgentUnavailable` : une erreur que personne n'a prévue.
+    // Elle remontait jusqu'à l'écran de chat, qui restait sur son rond
+    // tournant sans jamais répondre.
+    final agent = SokkarAgent(remote: _AgentQuiCasse());
+
+    final reply = await agent.ask('Bonjour', context);
+
+    expect(reply.text, isNotEmpty);
+    expect(reply.notice, contains('Réponse locale'));
+  });
+}
+
+/// Un agent distant qui échoue autrement que par `AgentUnavailable`.
+class _AgentQuiCasse implements AgentService {
+  @override
+  Future<AgentReply> ask(String question, AgentContext context) async {
+    throw StateError('panne inattendue');
+  }
 }

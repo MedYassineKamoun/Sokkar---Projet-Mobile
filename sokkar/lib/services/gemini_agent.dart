@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -53,6 +54,14 @@ class GeminiAgent implements AgentService {
   /// consulter glycemies, repas et activites puis conclure.
   static const _maxToursOutils = 3;
   static const _attente = Duration(milliseconds: 900);
+
+  /// Delai maximum d'un appel.
+  ///
+  /// Trente secondes et non quarante-cinq : passe ce delai, mieux vaut la
+  /// reponse de l'agent local, qui arrive tout de suite, qu'une reponse du
+  /// modele que le patient n'attendra pas. Un depassement n'est d'ailleurs
+  /// jamais relance, voir `_post` : relancer une attente, c'est la doubler.
+  static const _delaiMaximum = Duration(seconds: 30);
 
   static bool _estPassagere(int code) =>
       code == 429 || code == 500 || code == 502 || code == 503;
@@ -153,9 +162,11 @@ class GeminiAgent implements AgentService {
         'contents': contents,
         if (avecOutils) 'tools': <Object?>[agentToolDeclarations],
         'generationConfig': <String, Object?>{
-          // Peu de liberte : on veut des reponses stables d'une fois sur
-          // l'autre, pas de la variete.
-          'temperature': 0.3,
+          // Assez de liberte pour que la reponse soit vivante et varie
+          // d'une fois sur l'autre, pas assez pour qu'elle brode. A 0.3,
+          // l'agent repondait juste mais toujours dans les memes termes,
+          // ce qui s'entend vite comme un repondeur.
+          'temperature': 0.6,
           'maxOutputTokens': 900,
           // La reflexion interne n'apporte rien sur des reponses de cinq
           // lignes : elle coute du temps et des jetons, et elle a ete vue
@@ -193,7 +204,16 @@ class GeminiAgent implements AgentService {
       try {
         response = await _client
             .post(uri, headers: headers, body: body)
-            .timeout(const Duration(seconds: 45));
+            .timeout(_delaiMaximum);
+      } on TimeoutException {
+        // Pas de relance apres un depassement : les relances servent aux
+        // erreurs qui reviennent vite (503, 429), pas a une attente deja
+        // trop longue, qu'elles ne feraient que doubler. Le patient a
+        // attendu assez ; l'agent local prend la suite.
+        throw AgentUnavailable(
+          'Le modele n\'a pas repondu en '
+          '${_delaiMaximum.inSeconds} secondes.',
+        );
       } on Exception catch (error) {
         if (essai == _maxRelances) {
           throw AgentUnavailable('Appel impossible : $error');
@@ -488,13 +508,20 @@ class SokkarAgent implements AgentService {
 
     try {
       return await remote.ask(question, context);
-    } on AgentUnavailable catch (error) {
+    } on Object catch (error) {
+      // Tout est rattrapé, pas seulement `AgentUnavailable`. Une coupure
+      // de réseau, un JSON malformé ou un défaut imprévu du modèle
+      // remontaient jusqu'à l'écran, qui restait sur son rond tournant
+      // sans jamais répondre ni expliquer. Le patient doit toujours
+      // obtenir quelque chose : l'agent local répond, et le dit.
+      final message =
+          error is AgentUnavailable ? error.message : error.toString();
       final reply = await _local.ask(question, context);
       return AgentReply(
         text: reply.text,
         estimatedCarbsG: reply.estimatedCarbsG,
         mealDescription: reply.mealDescription,
-        notice: 'Réponse locale : ${error.message}',
+        notice: 'Réponse locale : $message',
       );
     }
   }
