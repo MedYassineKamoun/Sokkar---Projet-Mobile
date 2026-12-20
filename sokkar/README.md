@@ -384,6 +384,40 @@ déjà complet. On s'y connecte comme à n'importe quel compte :
 Rien ne le distingue d'un compte ordinaire une fois ouvert : trois semaines
 de mesures, des repas, des activités et quatre conversations, dont une
 alerte d'hypoglycémie. Le questionnaire de profil est déjà répondu, donc la
+### Le mur des 1000 résultats
+
+La première extraction s'était arrêtée à 666 produits alors qu'Open Food
+Facts en recense plus de 4000 vendus en Tunisie. Ce n'était pas le filtre
+sur les glucides : **la pagination anonyme s'arrête à 1000 résultats**. À
+partir de la page 11, l'API ne renvoie pas une erreur mais une page HTML,
+« Page accessible to users with an Open Food Facts account » — que le
+script lisait comme un échec réseau et réessayait indéfiniment.
+
+Le script découpe donc la recherche en tranches qui tiennent chacune sous
+la limite, par Nutri-Score, et recoupe par groupe NOVA une tranche encore
+trop grande. Si vous changez la requête, vérifiez que chaque tranche
+annonce un `count` inférieur à 1000, sinon la fin passera à la trappe
+sans bruit.
+
+Un second argument facultatif reprend à une tranche donnée, utile quand
+une coupure réseau a interrompu une extraction à moitié faite :
+
+```bash
+python tool/extraire_aliments.py assets/aliments.json "sans Nutri-Score"
+```
+
+Les serveurs d'Open Food Facts répondent souvent `503` ; le script
+réessaie, attend, et sauvegarde à chaque page, donc une extraction
+interrompue ne perd rien.
+
+### Après une nouvelle extraction, videz le cache du navigateur
+
+`python -m http.server` n'envoie pas d'en-tête `Cache-Control` : le
+navigateur garde l'ancien `aliments.json` et l'écran de scan continue
+d'annoncer l'ancien nombre de produits, alors que le fichier servi est à
+jour. Un rechargement forcé (Ctrl+Maj+R) suffit. Le symptôme est
+trompeur : tout est bon côté fichier, seul l'affichage retarde.
+
 connexion mène droit à l'accueil.
 
 `AppState.installeLaDemonstration` le pose au démarrage et s'arrête net si
