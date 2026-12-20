@@ -43,6 +43,7 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
 
   DiabetesType? _type;
   int _age = 40;
+  Sex _sex = Sex.unspecified;
   double _weight = 75;
   double _height = 170;
   Treatment? _treatment;
@@ -58,6 +59,7 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
     }
     _type = initial.diabetesType;
     _age = initial.age;
+    _sex = initial.sex;
     _weight = initial.weightKg;
     _height = initial.heightCm;
     _treatment = initial.treatment;
@@ -105,6 +107,7 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
     final profile = PatientProfile(
       diabetesType: _type!,
       age: _age,
+      sex: _sex,
       weightKg: _weight,
       heightCm: _height,
       treatment: _treatment!,
@@ -212,22 +215,22 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
 
   Widget _buildAgeStep() => _StepLayout(
         step: 2,
-        title: 'Quel âge avez-vous ?',
+        title: 'Votre âge et votre sexe',
         subtitle: 'Les besoins et les précautions changent avec l’âge.',
         children: <Widget>[
           AppCard(
             padding: const EdgeInsets.all(20),
             child: Column(
               children: <Widget>[
-                  Text(
-                    '$_age',
-                    style: const TextStyle(
-                      fontSize: 56,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
-                    ),
+                Text(
+                  '$_age',
+                  style: const TextStyle(
+                    fontSize: 56,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
                   ),
-                  const Text('ans'),
+                ),
+                const Text('ans'),
                 Slider(
                   value: _age.toDouble(),
                   min: 18,
@@ -238,6 +241,28 @@ class _ProfileWizardScreenState extends State<ProfileWizardScreen> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 20),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Sexe',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.navy,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Le sélecteur rend le choix nul quand on retouche le segment
+          // retenu : ici cela revient à ne pas préciser, ce qui est une
+          // réponse valable et non une absence de réponse.
+          SegmentedPicker<Sex>(
+            values: Sex.values,
+            labelOf: (sex) => sex.label,
+            value: _sex,
+            onChanged: (sex) => setState(() => _sex = sex ?? Sex.unspecified),
           ),
         ],
       );
@@ -498,16 +523,16 @@ class _NumberCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
       child: Column(
         children: <Widget>[
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-            Text(
-              value.round().toString(),
-              style: const TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.w700,
-                color: AppColors.navy,
-              ),
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            value.round().toString(),
+            style: const TextStyle(
+              fontSize: 34,
+              fontWeight: FontWeight.w700,
+              color: AppColors.navy,
             ),
-            Text(unit, style: Theme.of(context).textTheme.bodySmall),
+          ),
+          Text(unit, style: Theme.of(context).textTheme.bodySmall),
           Slider(
             value: value,
             min: min,

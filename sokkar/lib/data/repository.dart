@@ -65,6 +65,8 @@ class SokkarRepository {
     final valeurs = AccountsCompanion(
       id: memePatient ? Value(existant.id) : const Value.absent(),
       email: Value(account.email),
+      firstName: Value(account.firstName),
+      lastName: Value(account.lastName),
       passwordHash: Value(account.passwordHash),
       salt: Value(account.salt),
       consentGivenAt: Value(account.consentGivenAt),
@@ -102,6 +104,7 @@ class SokkarRepository {
       accountId: Value(accountId),
       diabetesType: Value(profile.diabetesType.name),
       age: Value(profile.age),
+      sex: Value(profile.sex.name),
       weightKg: Value(profile.weightKg),
       heightCm: Value(profile.heightCm),
       treatment: Value(profile.treatment.name),
@@ -322,6 +325,8 @@ class SokkarRepository {
 
   static Account _toAccount(AccountRow r) => Account(
         email: r.email,
+        firstName: r.firstName,
+        lastName: r.lastName,
         passwordHash: r.passwordHash,
         salt: r.salt,
         consentGivenAt: r.consentGivenAt,
@@ -333,6 +338,7 @@ class SokkarRepository {
           orElse: () => DiabetesType.type2,
         ),
         age: r.age,
+        sex: Sex.fromName(r.sex),
         weightKg: r.weightKg,
         heightCm: r.heightCm,
         treatment: Treatment.values.firstWhere(

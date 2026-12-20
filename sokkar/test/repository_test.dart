@@ -30,6 +30,8 @@ void main() {
 
   tearDown(() => db.close());
 
+  group('Identité et sexe', () => identiteEtSexe(() => repo));
+
   group('Compte et profil', () {
     test('le compte se relit', () async {
       final compte = await repo.loadAccount();
@@ -108,8 +110,7 @@ void main() {
       expect(await repo.loadReadings(compteId), isEmpty);
     });
 
-    test('les mesures sortent de la plus récente à la plus ancienne',
-        () async {
+    test('les mesures sortent de la plus récente à la plus ancienne', () async {
       for (final jour in <int>[8, 10, 9]) {
         await repo.addReading(
           compteId,
@@ -300,5 +301,100 @@ void main() {
         <String>['un', 'deux', 'trois'],
       );
     });
+  });
+}
+
+/// L'identité du patient et son sexe, ajoutés à la version 2 du schéma.
+///
+/// Le partage est volontairement asymétrique : le nom reste sur l'appareil,
+/// le sexe part au modèle. Deux tests le vérifient plutôt qu'un commentaire.
+/// La base est celle du `setUp` commun : en ouvrir une seconde déclenche
+/// un avertissement de drift sur les instances multiples, et n'apporte
+/// rien ici.
+void identiteEtSexe(SokkarRepository Function() depot) {
+  test('le prénom et le nom se relisent', () async {
+    await depot().saveAccount(
+      Account.create(
+        email: 'karim@example.tn',
+        password: 'motdepasse123',
+        firstName: '  Karim ',
+        lastName: 'Ben Salah',
+        consentGivenAt: DateTime(2026, 12, 20),
+      ),
+    );
+
+    final compte = await depot().loadAccount();
+    expect(compte!.firstName, 'Karim', reason: 'les espaces sont retirés');
+    expect(compte.lastName, 'Ben Salah');
+    expect(compte.displayName, 'Karim Ben Salah');
+    expect(compte.greetingName, 'Karim');
+  });
+
+  test('un compte sans nom se rabat sur l’adresse', () async {
+    await depot().saveAccount(
+      Account.create(
+        email: 'patient@example.tn',
+        password: 'motdepasse123',
+        consentGivenAt: DateTime(2026, 12, 20),
+      ),
+    );
+
+    final compte = await depot().loadAccount();
+    expect(compte!.displayName, 'patient');
+    expect(compte.greetingName, 'patient');
+  });
+
+  test('le sexe se relit', () async {
+    final id = await depot().saveAccount(
+      Account.create(
+        email: 'karima@example.tn',
+        password: 'motdepasse123',
+        consentGivenAt: DateTime(2026, 12, 20),
+      ),
+    );
+    await depot().saveProfile(
+      id,
+      const PatientProfile(
+        diabetesType: DiabetesType.type1,
+        age: 31,
+        sex: Sex.female,
+        weightKg: 62,
+        heightCm: 165,
+        treatment: Treatment.insulin,
+      ),
+    );
+
+    final profil = await depot().loadProfile(id);
+    expect(profil!.sex, Sex.female);
+  });
+
+  test('le sexe part au modèle, le nom jamais', () {
+    const profil = PatientProfile(
+      diabetesType: DiabetesType.type2,
+      age: 54,
+      sex: Sex.male,
+      weightKg: 82,
+      heightCm: 171,
+      treatment: Treatment.tablets,
+    );
+    final contexte = profil.toAiContext();
+
+    expect(contexte['sexe'], 'Homme');
+    // Le profil ne porte pas le nom : c'est le compte qui l'a, et il
+    // n'entre jamais dans ce contexte.
+    expect(contexte.keys, isNot(contains('nom')));
+    expect(contexte.keys, isNot(contains('prenom')));
+  });
+
+  test('« sans préciser » n’envoie rien plutôt qu’un libellé', () {
+    const profil = PatientProfile(
+      diabetesType: DiabetesType.type2,
+      age: 54,
+      weightKg: 82,
+      heightCm: 171,
+      treatment: Treatment.tablets,
+    );
+    expect(profil.sex, Sex.unspecified, reason: 'valeur par défaut');
+    expect(profil.toAiContext()['sexe'], isNull);
   });
 }

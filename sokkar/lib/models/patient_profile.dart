@@ -9,8 +9,7 @@ enum DiabetesType {
   final String label;
   final String hint;
 
-  static DiabetesType fromName(String? name) =>
-      DiabetesType.values.firstWhere(
+  static DiabetesType fromName(String? name) => DiabetesType.values.firstWhere(
         (t) => t.name == name,
         orElse: () => DiabetesType.type2,
       );
@@ -49,6 +48,30 @@ enum InsulinDelivery {
       );
 }
 
+/// Sexe du patient.
+///
+/// Demandé parce qu'il change les besoins énergétiques et la façon dont
+/// une recommandation alimentaire se calibre : à poids et âge égaux, les
+/// apports conseillés ne sont pas les mêmes. Ce n'est pas une donnée
+/// d'identité — contrairement au nom, il part donc au modèle.
+///
+/// `unspecified` existe pour que la question reste répondable sans se
+/// ranger dans une case : le questionnaire ne doit obliger personne.
+enum Sex {
+  female('Femme'),
+  male('Homme'),
+  unspecified('Sans préciser');
+
+  const Sex(this.label);
+
+  final String label;
+
+  static Sex fromName(String? name) => Sex.values.firstWhere(
+        (s) => s.name == name,
+        orElse: () => Sex.unspecified,
+      );
+}
+
 enum ActivityLevel {
   low('Faible'),
   moderate('Modérée'),
@@ -73,6 +96,7 @@ class PatientProfile {
   const PatientProfile({
     required this.diabetesType,
     required this.age,
+    this.sex = Sex.unspecified,
     required this.weightKg,
     required this.heightCm,
     required this.treatment,
@@ -85,6 +109,7 @@ class PatientProfile {
   factory PatientProfile.fromJson(Map<String, Object?> json) => PatientProfile(
         diabetesType: DiabetesType.fromName(json['diabetesType'] as String?),
         age: (json['age'] as num?)?.toInt() ?? 40,
+        sex: Sex.fromName(json['sex'] as String?),
         weightKg: (json['weightKg'] as num?)?.toDouble() ?? 75,
         heightCm: (json['heightCm'] as num?)?.toDouble() ?? 170,
         treatment: Treatment.fromName(json['treatment'] as String?),
@@ -99,6 +124,7 @@ class PatientProfile {
 
   final DiabetesType diabetesType;
   final int age;
+  final Sex sex;
   final double weightKg;
   final double heightCm;
   final Treatment treatment;
@@ -117,6 +143,7 @@ class PatientProfile {
   PatientProfile copyWith({
     DiabetesType? diabetesType,
     int? age,
+    Sex? sex,
     double? weightKg,
     double? heightCm,
     Treatment? treatment,
@@ -128,6 +155,7 @@ class PatientProfile {
       PatientProfile(
         diabetesType: diabetesType ?? this.diabetesType,
         age: age ?? this.age,
+        sex: sex ?? this.sex,
         weightKg: weightKg ?? this.weightKg,
         heightCm: heightCm ?? this.heightCm,
         treatment: treatment ?? this.treatment,
@@ -140,6 +168,7 @@ class PatientProfile {
   Map<String, Object?> toJson() => <String, Object?>{
         'diabetesType': diabetesType.name,
         'age': age,
+        'sex': sex.name,
         'weightKg': weightKg,
         'heightCm': heightCm,
         'treatment': treatment.name,
@@ -156,6 +185,7 @@ class PatientProfile {
   Map<String, Object?> toAiContext() => <String, Object?>{
         'typeDeDiabete': diabetesType.label,
         'age': age,
+        'sexe': sex == Sex.unspecified ? null : sex.label,
         'poidsKg': weightKg,
         'tailleCm': heightCm,
         'traitement': treatment.label,

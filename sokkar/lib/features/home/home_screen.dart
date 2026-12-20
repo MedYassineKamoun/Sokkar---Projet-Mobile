@@ -24,8 +24,8 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final latest = state.latestReading;
-    final minutes = state.todayActivities
-        .fold<int>(0, (sum, a) => sum + a.durationMinutes);
+    final minutes =
+        state.todayActivities.fold<int>(0, (sum, a) => sum + a.durationMinutes);
 
     return SafeArea(
       child: ListView(
@@ -36,8 +36,22 @@ class HomeScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              Text('Votre journée',
-                  style: Theme.of(context).textTheme.headlineMedium),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    // Le prénom reste sur l'appareil : il sert à saluer,
+                    // jamais à renseigner le modèle.
+                    if (state.account != null)
+                      Text(
+                        'Bonjour ${state.account!.greetingName}',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    Text('Votre journée',
+                        style: Theme.of(context).textTheme.headlineMedium),
+                  ],
+                ),
+              ),
               const SokkarLogoAvatar(radius: 24),
             ],
           ),
@@ -154,9 +168,7 @@ class _LatestReadingCard extends StatelessWidget {
                         'Dernière glycémie',
                         style: TextStyle(
                           fontSize: 16,
-                          color: risky
-                              ? Colors.white70
-                              : AppColors.greenOnNavy,
+                          color: risky ? Colors.white70 : AppColors.greenOnNavy,
                         ),
                       ),
                       const SizedBox(height: 2),

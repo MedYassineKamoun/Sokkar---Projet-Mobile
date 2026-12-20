@@ -41,6 +41,11 @@ abstract final class JeuDeDemonstration {
   /// Huit caractères : le minimum que l'inscription exige.
   static const motDePasse = 'demo2026';
 
+  /// Identité du patient fictif. Elle ne part jamais vers le modèle — elle
+  /// n'est là que pour que l'application montre un vrai nom à l'écran.
+  static const prenom = 'Karim';
+  static const nom = 'Ben Salah';
+
   /// Assez pour que l'historique ait une forme, assez peu pour que le
   /// chargement reste instantané.
   static const joursDHistorique = 21;
@@ -56,6 +61,7 @@ abstract final class JeuDeDemonstration {
   static const profil = PatientProfile(
     diabetesType: DiabetesType.type2,
     age: 54,
+    sex: Sex.male,
     weightKg: 82,
     heightCm: 171,
     treatment: Treatment.tablets,
