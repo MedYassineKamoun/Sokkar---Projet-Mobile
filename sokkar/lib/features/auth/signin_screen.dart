@@ -139,9 +139,15 @@ class _SigninScreenState extends State<SigninScreen> {
             decoration: InputDecoration(
               prefixIcon: const Icon(LucideIcons.lock),
               errorText: _error,
-              suffixIcon: ObscureToggle(
-                obscured: _obscure,
-                onToggle: () => setState(() => _obscure = !_obscure),
+            suffixIcon: IconButton(
+              icon: Icon(
+                _obscure ? Icons.visibility : Icons.visibility_off,
+              ),
+              onPressed: () {
+                setState(() {
+                  _obscure = !_obscure;
+                });
+              },
               ),
             ),
             onSubmitted: (_) => _submit(),
