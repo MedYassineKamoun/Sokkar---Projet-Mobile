@@ -381,9 +381,9 @@ déjà complet. On s'y connecte comme à n'importe quel compte :
 | --- | --- |
 | `demo@sokkar.tn` | `demo2026` |
 
-Rien ne le distingue d'un compte ordinaire une fois ouvert : trois semaines
-de mesures, des repas, des activités et quatre conversations, dont une
-alerte d'hypoglycémie. Le questionnaire de profil est déjà répondu, donc la
+Rien ne le distingue d'un compte ordinaire une fois ouvert : Karim Ben
+Salah, 54 ans, trois semaines de mesures, des repas, des activités et
+quatre conversations, dont une alerte d'hypoglycémie. Le questionnaire de profil est déjà répondu, donc la
 ### Le mur des 1000 résultats
 
 La première extraction s'était arrêtée à 666 produits alors qu'Open Food
@@ -421,6 +421,24 @@ trompeur : tout est bon côté fichier, seul l'affichage retarde.
 connexion mène droit à l'accueil.
 
 `AppState.installeLaDemonstration` le pose au démarrage et s'arrête net si
+## Identité du patient
+
+L'inscription demande un prénom, un nom, une adresse et un mot de passe ;
+le questionnaire demande le sexe en plus de l'âge. Le partage est
+volontairement asymétrique, et deux tests le tiennent :
+
+- le **sexe** part au modèle avec le reste du profil : il change les
+  besoins énergétiques, donc une recommandation alimentaire ;
+- le **prénom et le nom** ne quittent jamais l'appareil. Ils servent à
+  saluer sur l'accueil et à intituler l'écran de profil, rien d'autre.
+  C'est ce que la phrase de consentement promet depuis le début.
+
+Les trois colonnes sont arrivées avec la **version 2 du schéma**. Elles ont
+une valeur par défaut et la migration les ajoute en place : un patient qui
+met l'application à jour garde son compte et son journal, avec un nom vide
+qu'il pourra remplir. Un compte sans nom est salué par la partie gauche de
+son adresse.
+
 un compte existe déjà, quel qu'il soit : elle ne remplace jamais un patient
 réel et ne se rejoue pas. Elle laisse la session **fermée**, pour que
 l'application s'ouvre bien sur l'écran de connexion.

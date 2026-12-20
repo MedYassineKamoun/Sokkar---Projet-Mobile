@@ -21,6 +21,8 @@ class SignupScreen extends StatefulWidget {
 
 class _SignupScreenState extends State<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _firstName = TextEditingController();
+  final _lastName = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _consent = false;
@@ -28,6 +30,8 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   void dispose() {
+    _firstName.dispose();
+    _lastName.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -48,6 +52,8 @@ class _SignupScreenState extends State<SignupScreen> {
     await AppScope.of(context).signUp(
       email: _email.text,
       password: _password.text,
+      firstName: _firstName.text,
+      lastName: _lastName.text,
     );
     if (navigator.canPop()) {
       navigator.pop();
@@ -72,6 +78,46 @@ class _SignupScreenState extends State<SignupScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Expanded(
+                              child: LabelledField(
+                                label: 'Prénom',
+                                child: TextFormField(
+                                  controller: _firstName,
+                                  textCapitalization: TextCapitalization.words,
+                                  decoration: const InputDecoration(
+                                    hintText: 'Karim',
+                                    prefixIcon: Icon(LucideIcons.user),
+                                  ),
+                                  validator: (v) =>
+                                      (v != null && v.trim().isNotEmpty)
+                                          ? null
+                                          : 'Indiquez votre prénom.',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: LabelledField(
+                                label: 'Nom',
+                                child: TextFormField(
+                                  controller: _lastName,
+                                  textCapitalization: TextCapitalization.words,
+                                  decoration: const InputDecoration(
+                                    hintText: 'Ben Salah',
+                                  ),
+                                  validator: (v) =>
+                                      (v != null && v.trim().isNotEmpty)
+                                          ? null
+                                          : 'Indiquez votre nom.',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
                         LabelledField(
                           label: 'E-mail',
                           child: TextFormField(
@@ -143,7 +189,8 @@ class _SignupScreenState extends State<SignupScreen> {
               },
               child: RichText(
                 text: const TextSpan(
-                  style: TextStyle(fontSize: 16, color: AppColors.textSecondary),
+                  style:
+                      TextStyle(fontSize: 16, color: AppColors.textSecondary),
                   children: <InlineSpan>[
                     TextSpan(text: 'Déjà un compte ? '),
                     TextSpan(

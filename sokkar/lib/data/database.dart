@@ -27,6 +27,12 @@ class Accounts extends Table {
   /// Normalisé en minuscules à l'écriture.
   TextColumn get email => text().unique()();
 
+  /// Identité du patient (section 7). Vide par défaut : les comptes créés
+  /// avant la version 2 du schéma n'en ont pas, et l'application doit
+  /// continuer de fonctionner sans.
+  TextColumn get firstName => text().withDefault(const Constant(''))();
+  TextColumn get lastName => text().withDefault(const Constant(''))();
+
   /// SHA-256 du sel et du mot de passe. Jamais le mot de passe lui-même.
   TextColumn get passwordHash => text()();
   TextColumn get salt => text()();
@@ -43,6 +49,9 @@ class Profiles extends Table {
 
   TextColumn get diabetesType => text()();
   IntColumn get age => integer()();
+
+  /// `unspecified` tant que le patient n'a pas répondu.
+  TextColumn get sex => text().withDefault(const Constant('unspecified'))();
   RealColumn get weightKg => real()();
   RealColumn get heightCm => real()();
   TextColumn get treatment => text()();
@@ -124,8 +133,8 @@ class Conversations extends Table {
 @DataClassName('MessageRow')
 class Messages extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get conversationId => integer()
-      .references(Conversations, #id, onDelete: KeyAction.cascade)();
+  IntColumn get conversationId =>
+      integer().references(Conversations, #id, onDelete: KeyAction.cascade)();
 
   /// « patient » ou « agent ».
   TextColumn get role => text()();
@@ -161,7 +170,7 @@ class SokkarDatabase extends _$SokkarDatabase {
       : super(executor ?? openSokkarDatabase());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -178,6 +187,19 @@ class SokkarDatabase extends _$SokkarDatabase {
             'CREATE INDEX IF NOT EXISTS idx_conversations_recentes '
             'ON conversations (account_id, updated_at DESC)',
           );
+        },
+        // Version 2 : l'identité du patient et son sexe.
+        //
+        // Les trois colonnes ont une valeur par défaut, donc les lignes
+        // déjà écrites restent valides : un patient qui met l'application
+        // à jour garde son compte et son journal, avec un nom vide qu'il
+        // pourra remplir.
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(accounts, accounts.firstName);
+            await m.addColumn(accounts, accounts.lastName);
+            await m.addColumn(profiles, profiles.sex);
+          }
         },
         beforeOpen: (details) async {
           // SQLite n'applique pas les clés étrangères par défaut : sans

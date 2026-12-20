@@ -25,8 +25,8 @@ import 'repository.dart';
 /// vivent dans SQLite ; `shared_preferences` ne garde plus que les
 /// préférences d'affichage, ce qui est sa place.
 class AppState extends ChangeNotifier {
-  AppState._(this._store, this._repository, this._foods, this._agent,
-      this._reminders);
+  AppState._(
+      this._store, this._repository, this._foods, this._agent, this._reminders);
 
   final LocalStore _store;
   final SokkarRepository _repository;
@@ -52,8 +52,8 @@ class AppState extends ChangeNotifier {
     final store = await LocalStore.open();
     final repository = SokkarRepository(SokkarDatabase());
     final foods = await FoodRepository.load();
-    final state = AppState._(
-        store, repository, foods, SokkarAgent(), Reminders());
+    final state =
+        AppState._(store, repository, foods, SokkarAgent(), Reminders());
 
     // Reprise des données de l'ancienne version, une seule fois.
     await LegacyMigration.run(store, repository);
@@ -85,6 +85,8 @@ class AppState extends ChangeNotifier {
       Account.create(
         email: JeuDeDemonstration.email,
         password: JeuDeDemonstration.motDePasse,
+        firstName: JeuDeDemonstration.prenom,
+        lastName: JeuDeDemonstration.nom,
         consentGivenAt: DateTime.now(),
       ),
     );
@@ -215,7 +217,8 @@ class AppState extends ChangeNotifier {
     return _readings.where((r) => r.takenAt.isAfter(limite)).toList();
   }
 
-  List<Meal> get todayMeals => _meals.where((m) => _isToday(m.eatenAt)).toList();
+  List<Meal> get todayMeals =>
+      _meals.where((m) => _isToday(m.eatenAt)).toList();
 
   List<Activity> get todayActivities =>
       _activities.where((a) => _isToday(a.startedAt)).toList();
@@ -243,15 +246,18 @@ class AppState extends ChangeNotifier {
   Future<void> signUp({
     required String email,
     required String password,
+    String firstName = '',
+    String lastName = '',
   }) async {
     final account = Account.create(
       email: email,
       password: password,
+      firstName: firstName,
+      lastName: lastName,
       consentGivenAt: DateTime.now(),
     );
     final precedent = _account;
-    final autrePatient =
-        precedent != null && precedent.email != account.email;
+    final autrePatient = precedent != null && precedent.email != account.email;
 
     _accountId = await _repository.saveAccount(account);
     _account = account;
@@ -746,11 +752,10 @@ class AppState extends ChangeNotifier {
     // pas de l'agent : les règles de sécurité s'interposent avant lui, et
     // c'est précisément ce que cette conversation doit montrer.
     const alerte = JeuDeDemonstration.conversationAlerte;
-    final quandAlerte =
-        DateTime(maintenant.year, maintenant.month, maintenant.day)
-            .subtract(
-                const Duration(days: JeuDeDemonstration.reculHypoglycemie))
-            .add(Duration(hours: alerte.heure, minutes: alerte.minute));
+    final quandAlerte = DateTime(
+            maintenant.year, maintenant.month, maintenant.day)
+        .subtract(const Duration(days: JeuDeDemonstration.reculHypoglycemie))
+        .add(Duration(hours: alerte.heure, minutes: alerte.minute));
     final conversationId =
         await _repository.createConversation(id, title: alerte.titre);
     await _repository.addMessage(

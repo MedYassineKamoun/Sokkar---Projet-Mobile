@@ -94,8 +94,10 @@ class ProfileScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('Mon profil',
-                        style: Theme.of(context).textTheme.headlineMedium),
+                    Text(
+                      state.account?.displayName ?? 'Mon profil',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
                     Text(
                       '${profile.diabetesType.label} · '
                       '${profile.treatment.label}',
@@ -124,6 +126,12 @@ class ProfileScreen extends StatelessWidget {
                 icon: LucideIcons.user,
                 label: 'Âge',
                 value: Text('${profile.age} ans', style: _valueStyle),
+                onTap: () => _edit(context, profile),
+              ),
+              _ProfileRow(
+                icon: LucideIcons.personStanding,
+                label: 'Sexe',
+                value: Text(profile.sex.label, style: _valueStyle),
                 onTap: () => _edit(context, profile),
               ),
               _ProfileRow(

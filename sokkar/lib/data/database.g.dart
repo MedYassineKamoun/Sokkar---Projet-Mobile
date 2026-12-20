@@ -25,6 +25,22 @@ class $AccountsTable extends Accounts
       type: DriftSqlType.string,
       requiredDuringInsert: true,
       defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _firstNameMeta =
+      const VerificationMeta('firstName');
+  @override
+  late final GeneratedColumn<String> firstName = GeneratedColumn<String>(
+      'first_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _lastNameMeta =
+      const VerificationMeta('lastName');
+  @override
+  late final GeneratedColumn<String> lastName = GeneratedColumn<String>(
+      'last_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
   static const VerificationMeta _passwordHashMeta =
       const VerificationMeta('passwordHash');
   @override
@@ -44,7 +60,7 @@ class $AccountsTable extends Accounts
           type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, email, passwordHash, salt, consentGivenAt];
+      [id, email, firstName, lastName, passwordHash, salt, consentGivenAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -63,6 +79,14 @@ class $AccountsTable extends Accounts
           _emailMeta, email.isAcceptableOrUnknown(data['email']!, _emailMeta));
     } else if (isInserting) {
       context.missing(_emailMeta);
+    }
+    if (data.containsKey('first_name')) {
+      context.handle(_firstNameMeta,
+          firstName.isAcceptableOrUnknown(data['first_name']!, _firstNameMeta));
+    }
+    if (data.containsKey('last_name')) {
+      context.handle(_lastNameMeta,
+          lastName.isAcceptableOrUnknown(data['last_name']!, _lastNameMeta));
     }
     if (data.containsKey('password_hash')) {
       context.handle(
@@ -99,6 +123,10 @@ class $AccountsTable extends Accounts
           .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
       email: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}email'])!,
+      firstName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}first_name'])!,
+      lastName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}last_name'])!,
       passwordHash: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}password_hash'])!,
       salt: attachedDatabase.typeMapping
@@ -120,6 +148,12 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   /// Normalisé en minuscules à l'écriture.
   final String email;
 
+  /// Identité du patient (section 7). Vide par défaut : les comptes créés
+  /// avant la version 2 du schéma n'en ont pas, et l'application doit
+  /// continuer de fonctionner sans.
+  final String firstName;
+  final String lastName;
+
   /// SHA-256 du sel et du mot de passe. Jamais le mot de passe lui-même.
   final String passwordHash;
   final String salt;
@@ -127,6 +161,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   const AccountRow(
       {required this.id,
       required this.email,
+      required this.firstName,
+      required this.lastName,
       required this.passwordHash,
       required this.salt,
       required this.consentGivenAt});
@@ -135,6 +171,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['email'] = Variable<String>(email);
+    map['first_name'] = Variable<String>(firstName);
+    map['last_name'] = Variable<String>(lastName);
     map['password_hash'] = Variable<String>(passwordHash);
     map['salt'] = Variable<String>(salt);
     map['consent_given_at'] = Variable<DateTime>(consentGivenAt);
@@ -145,6 +183,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     return AccountsCompanion(
       id: Value(id),
       email: Value(email),
+      firstName: Value(firstName),
+      lastName: Value(lastName),
       passwordHash: Value(passwordHash),
       salt: Value(salt),
       consentGivenAt: Value(consentGivenAt),
@@ -157,6 +197,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     return AccountRow(
       id: serializer.fromJson<int>(json['id']),
       email: serializer.fromJson<String>(json['email']),
+      firstName: serializer.fromJson<String>(json['firstName']),
+      lastName: serializer.fromJson<String>(json['lastName']),
       passwordHash: serializer.fromJson<String>(json['passwordHash']),
       salt: serializer.fromJson<String>(json['salt']),
       consentGivenAt: serializer.fromJson<DateTime>(json['consentGivenAt']),
@@ -168,6 +210,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'email': serializer.toJson<String>(email),
+      'firstName': serializer.toJson<String>(firstName),
+      'lastName': serializer.toJson<String>(lastName),
       'passwordHash': serializer.toJson<String>(passwordHash),
       'salt': serializer.toJson<String>(salt),
       'consentGivenAt': serializer.toJson<DateTime>(consentGivenAt),
@@ -177,12 +221,16 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   AccountRow copyWith(
           {int? id,
           String? email,
+          String? firstName,
+          String? lastName,
           String? passwordHash,
           String? salt,
           DateTime? consentGivenAt}) =>
       AccountRow(
         id: id ?? this.id,
         email: email ?? this.email,
+        firstName: firstName ?? this.firstName,
+        lastName: lastName ?? this.lastName,
         passwordHash: passwordHash ?? this.passwordHash,
         salt: salt ?? this.salt,
         consentGivenAt: consentGivenAt ?? this.consentGivenAt,
@@ -191,6 +239,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     return AccountRow(
       id: data.id.present ? data.id.value : this.id,
       email: data.email.present ? data.email.value : this.email,
+      firstName: data.firstName.present ? data.firstName.value : this.firstName,
+      lastName: data.lastName.present ? data.lastName.value : this.lastName,
       passwordHash: data.passwordHash.present
           ? data.passwordHash.value
           : this.passwordHash,
@@ -206,6 +256,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     return (StringBuffer('AccountRow(')
           ..write('id: $id, ')
           ..write('email: $email, ')
+          ..write('firstName: $firstName, ')
+          ..write('lastName: $lastName, ')
           ..write('passwordHash: $passwordHash, ')
           ..write('salt: $salt, ')
           ..write('consentGivenAt: $consentGivenAt')
@@ -214,14 +266,16 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, email, passwordHash, salt, consentGivenAt);
+  int get hashCode => Object.hash(
+      id, email, firstName, lastName, passwordHash, salt, consentGivenAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is AccountRow &&
           other.id == this.id &&
           other.email == this.email &&
+          other.firstName == this.firstName &&
+          other.lastName == this.lastName &&
           other.passwordHash == this.passwordHash &&
           other.salt == this.salt &&
           other.consentGivenAt == this.consentGivenAt);
@@ -230,12 +284,16 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
 class AccountsCompanion extends UpdateCompanion<AccountRow> {
   final Value<int> id;
   final Value<String> email;
+  final Value<String> firstName;
+  final Value<String> lastName;
   final Value<String> passwordHash;
   final Value<String> salt;
   final Value<DateTime> consentGivenAt;
   const AccountsCompanion({
     this.id = const Value.absent(),
     this.email = const Value.absent(),
+    this.firstName = const Value.absent(),
+    this.lastName = const Value.absent(),
     this.passwordHash = const Value.absent(),
     this.salt = const Value.absent(),
     this.consentGivenAt = const Value.absent(),
@@ -243,6 +301,8 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
   AccountsCompanion.insert({
     this.id = const Value.absent(),
     required String email,
+    this.firstName = const Value.absent(),
+    this.lastName = const Value.absent(),
     required String passwordHash,
     required String salt,
     required DateTime consentGivenAt,
@@ -253,6 +313,8 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
   static Insertable<AccountRow> custom({
     Expression<int>? id,
     Expression<String>? email,
+    Expression<String>? firstName,
+    Expression<String>? lastName,
     Expression<String>? passwordHash,
     Expression<String>? salt,
     Expression<DateTime>? consentGivenAt,
@@ -260,6 +322,8 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (email != null) 'email': email,
+      if (firstName != null) 'first_name': firstName,
+      if (lastName != null) 'last_name': lastName,
       if (passwordHash != null) 'password_hash': passwordHash,
       if (salt != null) 'salt': salt,
       if (consentGivenAt != null) 'consent_given_at': consentGivenAt,
@@ -269,12 +333,16 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
   AccountsCompanion copyWith(
       {Value<int>? id,
       Value<String>? email,
+      Value<String>? firstName,
+      Value<String>? lastName,
       Value<String>? passwordHash,
       Value<String>? salt,
       Value<DateTime>? consentGivenAt}) {
     return AccountsCompanion(
       id: id ?? this.id,
       email: email ?? this.email,
+      firstName: firstName ?? this.firstName,
+      lastName: lastName ?? this.lastName,
       passwordHash: passwordHash ?? this.passwordHash,
       salt: salt ?? this.salt,
       consentGivenAt: consentGivenAt ?? this.consentGivenAt,
@@ -289,6 +357,12 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     }
     if (email.present) {
       map['email'] = Variable<String>(email.value);
+    }
+    if (firstName.present) {
+      map['first_name'] = Variable<String>(firstName.value);
+    }
+    if (lastName.present) {
+      map['last_name'] = Variable<String>(lastName.value);
     }
     if (passwordHash.present) {
       map['password_hash'] = Variable<String>(passwordHash.value);
@@ -307,6 +381,8 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     return (StringBuffer('AccountsCompanion(')
           ..write('id: $id, ')
           ..write('email: $email, ')
+          ..write('firstName: $firstName, ')
+          ..write('lastName: $lastName, ')
           ..write('passwordHash: $passwordHash, ')
           ..write('salt: $salt, ')
           ..write('consentGivenAt: $consentGivenAt')
@@ -350,6 +426,13 @@ class $ProfilesTable extends Profiles
   late final GeneratedColumn<int> age = GeneratedColumn<int>(
       'age', aliasedName, false,
       type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _sexMeta = const VerificationMeta('sex');
+  @override
+  late final GeneratedColumn<String> sex = GeneratedColumn<String>(
+      'sex', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('unspecified'));
   static const VerificationMeta _weightKgMeta =
       const VerificationMeta('weightKg');
   @override
@@ -400,6 +483,7 @@ class $ProfilesTable extends Profiles
         accountId,
         diabetesType,
         age,
+        sex,
         weightKg,
         heightCm,
         treatment,
@@ -440,6 +524,10 @@ class $ProfilesTable extends Profiles
           _ageMeta, age.isAcceptableOrUnknown(data['age']!, _ageMeta));
     } else if (isInserting) {
       context.missing(_ageMeta);
+    }
+    if (data.containsKey('sex')) {
+      context.handle(
+          _sexMeta, sex.isAcceptableOrUnknown(data['sex']!, _sexMeta));
     }
     if (data.containsKey('weight_kg')) {
       context.handle(_weightKgMeta,
@@ -504,6 +592,8 @@ class $ProfilesTable extends Profiles
           .read(DriftSqlType.string, data['${effectivePrefix}diabetes_type'])!,
       age: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}age'])!,
+      sex: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sex'])!,
       weightKg: attachedDatabase.typeMapping
           .read(DriftSqlType.double, data['${effectivePrefix}weight_kg'])!,
       heightCm: attachedDatabase.typeMapping
@@ -532,6 +622,9 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
   final int accountId;
   final String diabetesType;
   final int age;
+
+  /// `unspecified` tant que le patient n'a pas répondu.
+  final String sex;
   final double weightKg;
   final double heightCm;
   final String treatment;
@@ -547,6 +640,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       required this.accountId,
       required this.diabetesType,
       required this.age,
+      required this.sex,
       required this.weightKg,
       required this.heightCm,
       required this.treatment,
@@ -561,6 +655,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     map['account_id'] = Variable<int>(accountId);
     map['diabetes_type'] = Variable<String>(diabetesType);
     map['age'] = Variable<int>(age);
+    map['sex'] = Variable<String>(sex);
     map['weight_kg'] = Variable<double>(weightKg);
     map['height_cm'] = Variable<double>(heightCm);
     map['treatment'] = Variable<String>(treatment);
@@ -579,6 +674,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       accountId: Value(accountId),
       diabetesType: Value(diabetesType),
       age: Value(age),
+      sex: Value(sex),
       weightKg: Value(weightKg),
       heightCm: Value(heightCm),
       treatment: Value(treatment),
@@ -599,6 +695,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       accountId: serializer.fromJson<int>(json['accountId']),
       diabetesType: serializer.fromJson<String>(json['diabetesType']),
       age: serializer.fromJson<int>(json['age']),
+      sex: serializer.fromJson<String>(json['sex']),
       weightKg: serializer.fromJson<double>(json['weightKg']),
       heightCm: serializer.fromJson<double>(json['heightCm']),
       treatment: serializer.fromJson<String>(json['treatment']),
@@ -616,6 +713,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       'accountId': serializer.toJson<int>(accountId),
       'diabetesType': serializer.toJson<String>(diabetesType),
       'age': serializer.toJson<int>(age),
+      'sex': serializer.toJson<String>(sex),
       'weightKg': serializer.toJson<double>(weightKg),
       'heightCm': serializer.toJson<double>(heightCm),
       'treatment': serializer.toJson<String>(treatment),
@@ -631,6 +729,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
           int? accountId,
           String? diabetesType,
           int? age,
+          String? sex,
           double? weightKg,
           double? heightCm,
           String? treatment,
@@ -643,6 +742,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
         accountId: accountId ?? this.accountId,
         diabetesType: diabetesType ?? this.diabetesType,
         age: age ?? this.age,
+        sex: sex ?? this.sex,
         weightKg: weightKg ?? this.weightKg,
         heightCm: heightCm ?? this.heightCm,
         treatment: treatment ?? this.treatment,
@@ -660,6 +760,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
           ? data.diabetesType.value
           : this.diabetesType,
       age: data.age.present ? data.age.value : this.age,
+      sex: data.sex.present ? data.sex.value : this.sex,
       weightKg: data.weightKg.present ? data.weightKg.value : this.weightKg,
       heightCm: data.heightCm.present ? data.heightCm.value : this.heightCm,
       treatment: data.treatment.present ? data.treatment.value : this.treatment,
@@ -685,6 +786,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
           ..write('accountId: $accountId, ')
           ..write('diabetesType: $diabetesType, ')
           ..write('age: $age, ')
+          ..write('sex: $sex, ')
           ..write('weightKg: $weightKg, ')
           ..write('heightCm: $heightCm, ')
           ..write('treatment: $treatment, ')
@@ -702,6 +804,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       accountId,
       diabetesType,
       age,
+      sex,
       weightKg,
       heightCm,
       treatment,
@@ -717,6 +820,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
           other.accountId == this.accountId &&
           other.diabetesType == this.diabetesType &&
           other.age == this.age &&
+          other.sex == this.sex &&
           other.weightKg == this.weightKg &&
           other.heightCm == this.heightCm &&
           other.treatment == this.treatment &&
@@ -731,6 +835,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
   final Value<int> accountId;
   final Value<String> diabetesType;
   final Value<int> age;
+  final Value<String> sex;
   final Value<double> weightKg;
   final Value<double> heightCm;
   final Value<String> treatment;
@@ -743,6 +848,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     this.accountId = const Value.absent(),
     this.diabetesType = const Value.absent(),
     this.age = const Value.absent(),
+    this.sex = const Value.absent(),
     this.weightKg = const Value.absent(),
     this.heightCm = const Value.absent(),
     this.treatment = const Value.absent(),
@@ -756,6 +862,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     required int accountId,
     required String diabetesType,
     required int age,
+    this.sex = const Value.absent(),
     required double weightKg,
     required double heightCm,
     required String treatment,
@@ -776,6 +883,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     Expression<int>? accountId,
     Expression<String>? diabetesType,
     Expression<int>? age,
+    Expression<String>? sex,
     Expression<double>? weightKg,
     Expression<double>? heightCm,
     Expression<String>? treatment,
@@ -789,6 +897,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
       if (accountId != null) 'account_id': accountId,
       if (diabetesType != null) 'diabetes_type': diabetesType,
       if (age != null) 'age': age,
+      if (sex != null) 'sex': sex,
       if (weightKg != null) 'weight_kg': weightKg,
       if (heightCm != null) 'height_cm': heightCm,
       if (treatment != null) 'treatment': treatment,
@@ -804,6 +913,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
       Value<int>? accountId,
       Value<String>? diabetesType,
       Value<int>? age,
+      Value<String>? sex,
       Value<double>? weightKg,
       Value<double>? heightCm,
       Value<String>? treatment,
@@ -816,6 +926,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
       accountId: accountId ?? this.accountId,
       diabetesType: diabetesType ?? this.diabetesType,
       age: age ?? this.age,
+      sex: sex ?? this.sex,
       weightKg: weightKg ?? this.weightKg,
       heightCm: heightCm ?? this.heightCm,
       treatment: treatment ?? this.treatment,
@@ -840,6 +951,9 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     }
     if (age.present) {
       map['age'] = Variable<int>(age.value);
+    }
+    if (sex.present) {
+      map['sex'] = Variable<String>(sex.value);
     }
     if (weightKg.present) {
       map['weight_kg'] = Variable<double>(weightKg.value);
@@ -872,6 +986,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
           ..write('accountId: $accountId, ')
           ..write('diabetesType: $diabetesType, ')
           ..write('age: $age, ')
+          ..write('sex: $sex, ')
           ..write('weightKg: $weightKg, ')
           ..write('heightCm: $heightCm, ')
           ..write('treatment: $treatment, ')
@@ -2752,6 +2867,8 @@ abstract class _$SokkarDatabase extends GeneratedDatabase {
 typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<int> id,
   required String email,
+  Value<String> firstName,
+  Value<String> lastName,
   required String passwordHash,
   required String salt,
   required DateTime consentGivenAt,
@@ -2759,6 +2876,8 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
 typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<int> id,
   Value<String> email,
+  Value<String> firstName,
+  Value<String> lastName,
   Value<String> passwordHash,
   Value<String> salt,
   Value<DateTime> consentGivenAt,
@@ -2855,6 +2974,12 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<String> get email => $composableBuilder(
       column: $table.email, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get firstName => $composableBuilder(
+      column: $table.firstName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get lastName => $composableBuilder(
+      column: $table.lastName, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get passwordHash => $composableBuilder(
       column: $table.passwordHash, builder: (column) => ColumnFilters(column));
@@ -2987,6 +3112,12 @@ class $$AccountsTableOrderingComposer
   ColumnOrderings<String> get email => $composableBuilder(
       column: $table.email, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get firstName => $composableBuilder(
+      column: $table.firstName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get lastName => $composableBuilder(
+      column: $table.lastName, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get passwordHash => $composableBuilder(
       column: $table.passwordHash,
       builder: (column) => ColumnOrderings(column));
@@ -3013,6 +3144,12 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<String> get email =>
       $composableBuilder(column: $table.email, builder: (column) => column);
+
+  GeneratedColumn<String> get firstName =>
+      $composableBuilder(column: $table.firstName, builder: (column) => column);
+
+  GeneratedColumn<String> get lastName =>
+      $composableBuilder(column: $table.lastName, builder: (column) => column);
 
   GeneratedColumn<String> get passwordHash => $composableBuilder(
       column: $table.passwordHash, builder: (column) => column);
@@ -3159,6 +3296,8 @@ class $$AccountsTableTableManager extends RootTableManager<
           updateCompanionCallback: ({
             Value<int> id = const Value.absent(),
             Value<String> email = const Value.absent(),
+            Value<String> firstName = const Value.absent(),
+            Value<String> lastName = const Value.absent(),
             Value<String> passwordHash = const Value.absent(),
             Value<String> salt = const Value.absent(),
             Value<DateTime> consentGivenAt = const Value.absent(),
@@ -3166,6 +3305,8 @@ class $$AccountsTableTableManager extends RootTableManager<
               AccountsCompanion(
             id: id,
             email: email,
+            firstName: firstName,
+            lastName: lastName,
             passwordHash: passwordHash,
             salt: salt,
             consentGivenAt: consentGivenAt,
@@ -3173,6 +3314,8 @@ class $$AccountsTableTableManager extends RootTableManager<
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
             required String email,
+            Value<String> firstName = const Value.absent(),
+            Value<String> lastName = const Value.absent(),
             required String passwordHash,
             required String salt,
             required DateTime consentGivenAt,
@@ -3180,6 +3323,8 @@ class $$AccountsTableTableManager extends RootTableManager<
               AccountsCompanion.insert(
             id: id,
             email: email,
+            firstName: firstName,
+            lastName: lastName,
             passwordHash: passwordHash,
             salt: salt,
             consentGivenAt: consentGivenAt,
@@ -3299,6 +3444,7 @@ typedef $$ProfilesTableCreateCompanionBuilder = ProfilesCompanion Function({
   required int accountId,
   required String diabetesType,
   required int age,
+  Value<String> sex,
   required double weightKg,
   required double heightCm,
   required String treatment,
@@ -3312,6 +3458,7 @@ typedef $$ProfilesTableUpdateCompanionBuilder = ProfilesCompanion Function({
   Value<int> accountId,
   Value<String> diabetesType,
   Value<int> age,
+  Value<String> sex,
   Value<double> weightKg,
   Value<double> heightCm,
   Value<String> treatment,
@@ -3357,6 +3504,9 @@ class $$ProfilesTableFilterComposer
 
   ColumnFilters<int> get age => $composableBuilder(
       column: $table.age, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sex => $composableBuilder(
+      column: $table.sex, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<double> get weightKg => $composableBuilder(
       column: $table.weightKg, builder: (column) => ColumnFilters(column));
@@ -3419,6 +3569,9 @@ class $$ProfilesTableOrderingComposer
 
   ColumnOrderings<int> get age => $composableBuilder(
       column: $table.age, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sex => $composableBuilder(
+      column: $table.sex, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<double> get weightKg => $composableBuilder(
       column: $table.weightKg, builder: (column) => ColumnOrderings(column));
@@ -3483,6 +3636,9 @@ class $$ProfilesTableAnnotationComposer
 
   GeneratedColumn<int> get age =>
       $composableBuilder(column: $table.age, builder: (column) => column);
+
+  GeneratedColumn<String> get sex =>
+      $composableBuilder(column: $table.sex, builder: (column) => column);
 
   GeneratedColumn<double> get weightKg =>
       $composableBuilder(column: $table.weightKg, builder: (column) => column);
@@ -3553,6 +3709,7 @@ class $$ProfilesTableTableManager extends RootTableManager<
             Value<int> accountId = const Value.absent(),
             Value<String> diabetesType = const Value.absent(),
             Value<int> age = const Value.absent(),
+            Value<String> sex = const Value.absent(),
             Value<double> weightKg = const Value.absent(),
             Value<double> heightCm = const Value.absent(),
             Value<String> treatment = const Value.absent(),
@@ -3566,6 +3723,7 @@ class $$ProfilesTableTableManager extends RootTableManager<
             accountId: accountId,
             diabetesType: diabetesType,
             age: age,
+            sex: sex,
             weightKg: weightKg,
             heightCm: heightCm,
             treatment: treatment,
@@ -3579,6 +3737,7 @@ class $$ProfilesTableTableManager extends RootTableManager<
             required int accountId,
             required String diabetesType,
             required int age,
+            Value<String> sex = const Value.absent(),
             required double weightKg,
             required double heightCm,
             required String treatment,
@@ -3592,6 +3751,7 @@ class $$ProfilesTableTableManager extends RootTableManager<
             accountId: accountId,
             diabetesType: diabetesType,
             age: age,
+            sex: sex,
             weightKg: weightKg,
             heightCm: heightCm,
             treatment: treatment,
