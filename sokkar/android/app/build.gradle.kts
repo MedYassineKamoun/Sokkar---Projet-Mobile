@@ -1,7 +1,21 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Informations de signature de la version publiee. Le fichier
+// `key.properties` et le magasin de cles ne sont jamais commites : ils sont
+// dans le .gitignore, et l'atelier GitHub les reconstitue depuis ses
+// secrets. Sans eux, la construction retombe sur la cle de debogage, ce qui
+// permet a chacun de construire un APK de test sans detenir la vraie cle.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
 android {
@@ -33,7 +47,12 @@ android {
         applicationId = "tn.indp2a.sokkar"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Android 10 au minimum, et non le plancher de Flutter : en dessous,
+        // Google ne publie plus de correctifs de securite. Sokkar garde des
+        // donnees de sante sur l'appareil, donc le compromis penche du cote
+        // de la securite. A savoir : cela ecarte les telephones sous
+        // Android 8 et 9.
+        minSdk = 29
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -43,11 +62,39 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        // Creee seulement si `key.properties` est la : sinon Gradle echouerait
+        // a la configuration, y compris pour une construction de debogage.
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String?
+                keyPassword = keystoreProperties["keyPassword"] as String?
+                storeFile = keystoreProperties["storeFile"]?.let { file(it) }
+                storePassword = keystoreProperties["storePassword"] as String?
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // La vraie cle si on l'a, celle de debogage sinon. Un APK signe
+            // avec la cle de debogage s'installe et se teste, mais ne doit
+            // jamais etre distribue.
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+
+            // R8 : retire le code inutilise et renomme le reste. Les regles
+            // de `proguard-rules.pro` protegent ce qui est appele par
+            // reflexion, que R8 ne peut pas voir.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

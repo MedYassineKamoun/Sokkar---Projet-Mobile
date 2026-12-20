@@ -1,0 +1,88 @@
+name: Build APK
+
+# Lance a la demande, depuis l'onglet Actions. Pas a chaque poussee : la
+# construction prend plusieurs minutes et personne n'a besoin d'un APK a
+# chaque virgule corrigee.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sokkar
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - run: flutter --version
+      - run: flutter pub get
+
+      # Un APK qui plante ne sert a rien, meme signe. L'analyse et les
+      # tests passent avant la construction, pas apres.
+      - run: flutter analyze
+      - run: flutter test
+
+      # Le magasin de cles n'est jamais dans le depot : il est reconstitue
+      # ici depuis les secrets du depot, et disparait avec la machine.
+      # Sans ces secrets, la construction s'arrete avec un message clair
+      # plutot que de produire un APK signe avec la cle de debogage.
+      - name: Configurer la signature
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Le secret KEYSTORE_BASE64 est absent. Ajoutez-le" \
+                 "dans Settings > Secrets and variables > Actions, avec" \
+                 "KEYSTORE_PASSWORD et KEY_PASSWORD."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/sokkar-release.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=sokkar
+          storeFile=sokkar-release.jks
+          EOF
+
+      # Une seule construction, et c'est celle-la qui est publiee.
+      # `--obfuscate` renomme les symboles Dart ; `--split-debug-info` met
+      # de cote la table qui permet de relire une pile d'appels.
+      #
+      # Pas de `--dart-define-from-file` ici : la cle Gemini finirait en
+      # clair dans le `libapp.so` de l'APK, donc entre les mains de qui
+      # telecharge l'artefact. Cet APK repond donc avec l'agent local.
+      # Pour une demonstration avec l'IA, construire en local avec sa
+      # propre cle.
+      - name: Construire l'APK
+        run: |
+          flutter build apk --release \
+            --no-tree-shake-icons \
+            --obfuscate \
+            --split-debug-info=build/debug-info
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: sokkar/build/app/outputs/flutter-apk/app-release.apk
+
+      # Sans cette table, une pile d'appels d'un APK obfusque est
+      # illisible. Elle ne sert a rien a un attaquant, mais elle est
+      # indispensable au groupe pour comprendre un plantage.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-info
+          path: sokkar/build/debug-info
