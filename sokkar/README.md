@@ -484,6 +484,80 @@ suivent l'heure réelle, si bien qu'une démonstration faite très tôt le matin
 montrera peu de choses dans « Résumé du jour » — comme le journal d'un vrai
 patient à la même heure.
 
+## Durcissement de l'APK Android
+
+Apporté par Chedi sur la branche GitHub, repris ici. Quatre mesures, et ce
+qu'elles coûtent.
+
+**Les sauvegardes sont coupées** (`android:allowBackup="false"`). Par
+défaut, Android copie les données d'une application vers Google Drive et
+les laisse extraire par `adb backup`. Pour Sokkar, ce sont les glycémies,
+les repas et les conversations avec l'IA qui partaient ainsi. C'est la
+mesure la plus importante des quatre. En contrepartie, un patient qui
+change de téléphone repart de zéro ; tant qu'il n'y a pas d'export, c'est
+le prix de la confidentialité.
+
+**Un récepteur exporté en moins.** Un greffon d'AndroidX déclare
+`ProfileInstallReceiver` comme joignable par n'importe quelle application
+installée. Il ne sert qu'à optimiser le démarrage. Vérifié dans le `.dex`
+de l'APK construit : il n'y est plus.
+
+**Android 10 au minimum** (`minSdk = 29`). En dessous, Google ne publie
+plus de correctifs de sécurité. Cela écarte les téléphones sous Android 8
+et 9, qui restent nombreux en Tunisie : c'est un arbitrage, pas une
+évidence.
+
+**La signature de production** vient de `key.properties`, jamais commité,
+que l'atelier GitHub reconstitue depuis ses secrets. Sans ce fichier, la
+construction retombe sur la clé de débogage, pour que chacun puisse
+construire un APK de test sans détenir la vraie clé.
+
+### R8, et pourquoi `proguard-rules.pro` existe
+
+`isMinifyEnabled = true` retire le code inutilisé et renomme le reste.
+Activé seul, **il fait échouer la construction** :
+
+```
+ERROR: R8: Missing class com.google.android.play.core.splitcompat.SplitCompatApplication
+```
+
+Le moteur Flutter sait charger des morceaux d'application depuis le Play
+Store ; nous n'utilisons pas cette fonction, donc la bibliothèque n'est
+pas là, mais R8 voit les références et refuse. Deux `-dontwarn` suffisent.
+
+Le piège suivant est plus sournois, parce qu'il ne se voit pas à la
+construction : `flutter_local_notifications` sérialise ses rappels
+programmés avec Gson, qui lit les champs **par réflexion**. R8 ne voit
+aucun appel vers ces champs et les renomme ; la construction passe, et les
+rappels ne se rechargent plus après un redémarrage du téléphone. Les
+règles de conservation l'empêchent. Vérifié dans le `mapping.txt` de
+l'APK : les 52 classes du greffon gardent leur nom.
+
+### L'atelier GitHub
+
+`.github/workflows/build.yml`, lancé à la main depuis l'onglet Actions.
+
+Deux corrections par rapport à la version d'origine :
+
+- elle construisait l'APK **deux fois**, avec `--obfuscate` puis sans, et
+  publiait le second. L'APK téléchargé n'était donc pas obfusqué, ce qui
+  annulait l'intérêt de l'opération. Une seule construction maintenant,
+  et c'est celle-là qui est publiée ;
+- l'analyse et les tests passent avant la construction. Un APK qui plante
+  ne sert à rien, même signé.
+
+La table de symboles (`--split-debug-info`) est publiée à part : sans
+elle, une pile d'appels d'un APK obfusqué est illisible.
+
+**L'APK produit ici n'a pas de clé Gemini**, et répond donc avec l'agent
+local. C'est volontaire : la clé finirait en clair dans le `libapp.so`,
+donc entre les mains de quiconque télécharge l'artefact. Pour une
+démonstration avec l'IA, construire en local avec sa propre clé.
+
+Trois secrets sont à créer dans `Settings > Secrets and variables >
+Actions` : `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_PASSWORD`. Sans
+eux, l'atelier s'arrête avec un message qui le dit.
+
 ## Écarts assumés par rapport au cahier des charges
 
 | Prévu | Fait | Pourquoi |
