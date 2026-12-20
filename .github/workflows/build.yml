@@ -70,7 +70,6 @@ jobs:
       - name: Construire l'APK
         run: |
           flutter build apk --release \
-            --no-tree-shake-icons \
             --obfuscate \
             --split-debug-info=build/debug-info
 

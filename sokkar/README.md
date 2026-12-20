@@ -5,21 +5,124 @@ Projet Mobile · INDP2A · 2026-2027.
 
 Les décisions de conception viennent du [cahier des charges](../Documents%20et%20Livrables/Cahier%20des%20charges%20Sokkar.pdf) ; les écrans suivent les maquettes du dossier `Pages`.
 
-## Démarrer
+## Installer et tester
+
+Trois chemins selon ce que vous voulez faire. Le premier suffit pour voir
+l'application fonctionner.
+
+### 1. Juste tester l'application
+
+Rien à configurer, aucune clé, aucun compte à créer. Il faut seulement
+[Flutter](https://docs.flutter.dev/get-started/install) et Chrome.
 
 ```bash
+git clone https://github.com/MedYassineKamoun/Sokkar---Projet-Mobile.git
+cd "Sokkar---Projet-Mobile/sokkar"
 flutter pub get
+flutter run -d chrome --web-port=8080
+```
+
+Chrome s'ouvre sur l'écran de connexion, avec l'adresse du compte de
+démonstration **déjà remplie**. Il ne reste que le mot de passe :
+
+| Adresse | Mot de passe |
+| --- | --- |
+| `demo@sokkar.tn` | `demo2026` |
+
+Ce compte existe dès la première ouverture : un patient fictif de 54 ans,
+diabétique de type 2, avec trois semaines de journal — 66 mesures de
+glycémie, 14 repas, 5 activités et 4 conversations avec l'assistant. Les
+dates sont calculées au chargement, donc le graphique des sept jours est
+toujours garni.
+
+Ce qu'il y a à voir : l'**Accueil** et sa courbe, le **Journal** et ses
+trois vues, le **Chat** — dont la conversation « Je me sens mal », qui
+déclenche l'alerte de sécurité en rouge — le **Scan** d'un code-barres, et
+le **Profil**.
+
+Deux points à connaître avant de juger :
+
+- **l'assistant répond sans clé Gemini**, mais avec l'agent local, et
+  chaque réponse le dit sous le message. Les idées de repas tiennent
+  compte du profil et des aliments exclus ; elles sont simplement moins
+  fines. Pour l'IA complète, voir le chemin 2 ;
+- **les rappels sont grisés.** Un navigateur ne sait pas programmer une
+  notification à heure fixe. Cette fonction n'existe que dans l'APK
+  Android, et l'application l'explique plutôt que de faire semblant.
+
+Le `--web-port=8080` n'est pas décoratif : les données vivent dans le
+navigateur, qui les range **par numéro de port**. Sans cette option
+Flutter en tire un au hasard, et le compte semble disparaître d'un
+lancement à l'autre.
+
+### 2. Reprendre le développement, avec l'IA complète
+
+Après le chemin 1, pour que le chat passe par Gemini plutôt que par
+l'agent local :
+
+```bash
+cp dart_define.example.json dart_define.json
+```
+
+Créez **votre propre clé** sur [Google AI
+Studio](https://aistudio.google.com/apikey) — c'est gratuit et immédiat —
+et collez-la dans `dart_define.json`, puis :
+
+```bash
+flutter run -d chrome --web-port=8080 --dart-define-from-file=dart_define.json
+```
+
+Chacun sa clé : `dart_define.json` n'est pas dans le dépôt, et ne doit
+jamais y entrer. Une clé partagée, c'est un quota partagé, et la fuite de
+l'un engage le compte de l'autre.
+
+Pour vérifier avant de proposer une modification :
+
+```bash
+flutter analyze
 ```
 
 ```bash
-flutter run -d chrome
+flutter test
 ```
+
+### 3. Construire l'APK Android
+
+Demande le SDK Android (via Android Studio), puis :
+
+```bash
+flutter build apk --release
+```
+
+L'APK sort dans `build/app/outputs/flutter-apk/app-release.apk`.
+
+C'est la seule version où **les rappels fonctionnent**. Trois choses à
+savoir :
+
+- il faut **Android 10 ou plus récent**. En dessous, l'installation
+  échoue sans explication claire : c'est le `minSdk = 29` choisi pour la
+  sécurité, pas une panne ;
+- sans `--dart-define-from-file`, l'APK n'emporte pas de clé et le chat
+  répond avec l'agent local. Avec l'option, **la clé est en clair dans
+  l'APK** : un tel fichier ne se partage pas ;
+- `--no-tree-shake-icons` traînait dans nos commandes sans raison. Vérifié
+  en construisant sans : l'APK passe de 81,7 à 79,7 Mo, parce que Flutter
+  réduit alors `lucide.ttf` de 916 Ko à 17 Ko. Le drapeau n'est utile que
+  si des icônes sont composées à l'exécution, ce que l'application ne fait
+  pas — les siennes viennent toutes de constantes.
+
+À tester en priorité sur un vrai téléphone, ce qu'aucun de nous n'a
+encore fait : **les rappels après un redémarrage**. R8 renomme le code, et
+le greffon de notifications lit ses rappels par réflexion. Les règles de
+`proguard-rules.pro` sont faites pour l'empêcher et le `mapping.txt`
+confirme que les 52 classes du greffon gardent leur nom — mais personne
+n'a encore redémarré un téléphone pour le constater.
+
+### Versions
 
 Testé avec Flutter 3.47.9 (Dart 3.13.7). Identifiant d'application :
-`tn.indp2a.sokkar`.
-
-Sans Android Studio, Chrome suffit pour développer. L'émulateur Android
-demande le SDK Android (voir le [README du dépôt](../README.md)).
+`tn.indp2a.sokkar`. Sans Android Studio, Chrome suffit pour tout le
+développement sauf l'APK.
 
 ## Architecture locale
 
@@ -266,9 +369,10 @@ doit pas pouvoir transformer une hypoglycémie en conseil rassurant.
 
 ## Essayer sur un téléphone
 
-Cette machine ne construit ni pour iOS (Flutter ne propose cette cible que
-sur macOS) ni pour Android tant que le SDK Android n'est pas installé. La
-version web, elle, s'ouvre dans le navigateur du téléphone.
+Pour un iPhone, il n'y a pas d'autre choix : Flutter ne construit pour iOS
+que sur macOS. La version web s'ouvre dans Safari comme dans n'importe
+quel navigateur de téléphone. Pour Android, l'APK du chemin 3 est
+préférable — c'est la seule façon de voir les rappels fonctionner.
 
 ```bash
 flutter build web --release --dart-define-from-file=dart_define.json
