@@ -5,6 +5,10 @@ build/
 .flutter-plugins
 .flutter-plugins-dependencies
 
+# Python : le script d'extraction laisse ses .pyc derriere lui.
+__pycache__/
+*.pyc
+
 # IDE
 .idea/
 *.iml
