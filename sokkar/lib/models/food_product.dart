@@ -64,6 +64,48 @@ class FoodProduct {
   /// Lettre a à e, telle que publiée par Open Food Facts.
   final String? nutriscore;
 
+  /// Glucides pour la quantité réellement consommée.
+  ///
+  /// Open Food Facts publie tout pour 100 g ; c'est la seule conversion à
+  /// faire, et elle doit être faite au même endroit par tous les écrans,
+  /// sinon la fiche d'un produit scanné et la feuille de saisie d'un repas
+  /// finissent par annoncer deux chiffres différents pour le même yaourt.
+  double carbsFor(int grams) => carbs100g * grams / 100;
+
+  /// Taille du paquet en grammes, quand elle est exploitable.
+  ///
+  /// Sert de valeur de départ à l'écran de scan : devant un yaourt de
+  /// 125 g, proposer 100 g par défaut oblige à corriger à chaque fois.
+  ///
+  /// Les millilitres sont comptés comme des grammes. C'est faux pour une
+  /// huile, assez juste pour une boisson — et une boisson est le cas
+  /// fréquent parmi les formats en volume.
+  ///
+  /// `null` quand la mention est absente ou illisible (« 4 x 100 g »,
+  /// « 1 pièce ») : l'écran retombe alors sur 100 g.
+  int? get packGrams {
+    final brut = quantity?.toLowerCase().trim();
+    if (brut == null || brut.isEmpty) {
+      return null;
+    }
+    final m =
+        RegExp(r'^(\d+(?:[.,]\d+)?)\s*(kg|cl|ml|l|g|gr)\b').firstMatch(brut);
+    if (m == null) {
+      return null;
+    }
+    final nombre = double.tryParse(m.group(1)!.replaceAll(',', '.'));
+    if (nombre == null) {
+      return null;
+    }
+    final grammes = switch (m.group(2)) {
+      'kg' => nombre * 1000,
+      'cl' => nombre * 10,
+      'l' => nombre * 1000,
+      _ => nombre,
+    };
+    return grammes < 1 || grammes > 5000 ? null : grammes.round();
+  }
+
   /// Part de sucres dans les glucides, utile pour l'avis de l'agent.
   double? get sugarShare =>
       (sugars100g != null && carbs100g > 0) ? sugars100g! / carbs100g : null;

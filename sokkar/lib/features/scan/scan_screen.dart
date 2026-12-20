@@ -81,18 +81,27 @@ class _ScanScreenState extends State<ScanScreen> {
     });
   }
 
-  Future<void> _addToJournal(FoodProduct product) async {
+  /// Enregistre le produit pour la quantité choisie.
+  ///
+  /// Les valeurs d'Open Food Facts sont données pour 100 g : la règle de
+  /// trois est la même que dans la feuille de saisie d'un repas, pour que
+  /// deux chemins différents n'aboutissent pas à deux chiffres différents.
+  Future<void> _addToJournal(FoodProduct product, int grammes) async {
     final state = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final now = DateTime.now();
+    final glucides = product.carbsFor(grammes);
 
     await state.addMeal(
       Meal(
-        description: product.displayName,
+        // La quantité fait partie de la description : relu trois semaines
+        // plus tard, « Yaourt nature (125 g) » se comprend, « Yaourt
+        // nature » ne dit plus rien.
+        description: '${product.displayName} ($grammes g)',
         eatenAt: now,
         label: Meal.labelFromHour(now),
-        estimatedCarbsG: product.carbs100g,
+        estimatedCarbsG: glucides,
       ),
     );
     if (!mounted) {
@@ -101,8 +110,8 @@ class _ScanScreenState extends State<ScanScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          '${product.name} ajouté au journal pour 100 g '
-          '(≈ ${product.carbs100g.round()} g de glucides).',
+          '${product.name} ajouté au journal pour $grammes g '
+          '(≈ ${glucides.round()} g de glucides).',
         ),
       ),
     );
@@ -150,7 +159,8 @@ class _ScanScreenState extends State<ScanScreen> {
                             product: selected,
                             profile: state.profile,
                             onRescan: _rescan,
-                            onAdd: () => _addToJournal(selected),
+                            onAdd: (grammes) =>
+                                _addToJournal(selected, grammes),
                           )
                         : _ResultsList(
                             results: _results,
@@ -206,7 +216,8 @@ class _ScanHeader extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(LucideIcons.chevronLeft, color: Colors.white),
+                  child:
+                      const Icon(LucideIcons.chevronLeft, color: Colors.white),
                 ),
               ),
               const Expanded(
@@ -313,12 +324,14 @@ class _FramePainter extends CustomPainter {
       // Coin haut gauche
       ..moveTo(rect.left, rect.top + corner)
       ..lineTo(rect.left, rect.top + r)
-      ..arcToPoint(Offset(rect.left + r, rect.top), radius: const Radius.circular(r))
+      ..arcToPoint(Offset(rect.left + r, rect.top),
+          radius: const Radius.circular(r))
       ..lineTo(rect.left + corner, rect.top)
       // Coin haut droit
       ..moveTo(rect.right - corner, rect.top)
       ..lineTo(rect.right - r, rect.top)
-      ..arcToPoint(Offset(rect.right, rect.top + r), radius: const Radius.circular(r))
+      ..arcToPoint(Offset(rect.right, rect.top + r),
+          radius: const Radius.circular(r))
       ..lineTo(rect.right, rect.top + corner)
       // Coin bas droit
       ..moveTo(rect.right, rect.bottom - corner)
@@ -337,8 +350,7 @@ class _FramePainter extends CustomPainter {
     // Un code-barres figuré, comme dans la maquette.
     final bars = Paint()..color = Colors.white.withValues(alpha: 0.55);
     const widths = <double>[3, 6, 2, 4, 3, 7, 2, 3, 5, 2, 6, 3, 4, 2, 5, 3];
-    final barsWidth =
-        widths.fold<double>(0, (sum, w) => sum + w + 3) - 3;
+    final barsWidth = widths.fold<double>(0, (sum, w) => sum + w + 3) - 3;
     var x = rect.center.dx - barsWidth / 2;
     final top = rect.center.dy - rect.height * 0.3;
     final bottom = rect.center.dy + rect.height * 0.3;
@@ -461,7 +473,7 @@ class _NotFound extends StatelessWidget {
 }
 
 /// Fiche nutritionnelle et avis de Sokkar.
-class _ProductSheet extends StatelessWidget {
+class _ProductSheet extends StatefulWidget {
   const _ProductSheet({
     required this.product,
     required this.profile,
@@ -472,10 +484,37 @@ class _ProductSheet extends StatelessWidget {
   final FoodProduct product;
   final PatientProfile? profile;
   final VoidCallback onRescan;
-  final VoidCallback onAdd;
+
+  /// Reçoit la quantité consommée, en grammes.
+  final ValueChanged<int> onAdd;
+
+  @override
+  State<_ProductSheet> createState() => _ProductSheetState();
+}
+
+class _ProductSheetState extends State<_ProductSheet> {
+  /// Bornes du curseur : en dessous de 10 g l'estimation ne veut plus rien
+  /// dire, au-dessus de 1 kg on n'est plus devant une portion.
+  static const _min = 10;
+  static const _max = 1000;
+  static const _pas = 10;
+
+  /// Le paquet quand on le connaît, 100 g sinon — et toujours dans les
+  /// bornes du curseur, sinon il n'afficherait pas la valeur de départ.
+  late int _grammes = _dansLesBornes(widget.product.packGrams ?? 100);
+
+  static int _dansLesBornes(int grammes) {
+    final arrondi = (grammes / _pas).round() * _pas;
+    return arrondi.clamp(_min, _max);
+  }
+
+  double get _glucides => widget.product.carbsFor(_grammes);
 
   @override
   Widget build(BuildContext context) {
+    final product = widget.product;
+    final profile = widget.profile;
+    final onRescan = widget.onRescan;
     return Column(
       children: <Widget>[
         Expanded(
@@ -530,7 +569,17 @@ class _ProductSheet extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
+              _QuantiteCard(
+                grammes: _grammes,
+                glucides: _glucides,
+                paquet: product.quantity,
+                min: _min,
+                max: _max,
+                pas: _pas,
+                onChanged: (g) => setState(() => _grammes = g),
+              ),
+              const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
@@ -599,7 +648,7 @@ class _ProductSheet extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
-                  onPressed: onAdd,
+                  onPressed: () => widget.onAdd(_grammes),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                     textStyle: AppTheme.buttonLabel(fontSize: 15),
@@ -657,6 +706,107 @@ class _ProductSheet extends StatelessWidget {
         : '';
 
     return '${phrases.join(', ')}.$conseil$prudence';
+  }
+}
+
+/// Le choix de la quantité consommée, sur la fiche d'un produit scanné.
+///
+/// Les valeurs d'Open Food Facts sont données pour 100 g, et c'est ce que
+/// le journal enregistrait jusqu'ici, quel que soit ce qui avait été mangé.
+/// Personne ne mange 100 g de tout : sans cette carte, l'estimation des
+/// glucides était fausse dès que la portion ne faisait pas exactement un
+/// demi-paquet.
+class _QuantiteCard extends StatelessWidget {
+  const _QuantiteCard({
+    required this.grammes,
+    required this.glucides,
+    required this.paquet,
+    required this.min,
+    required this.max,
+    required this.pas,
+    required this.onChanged,
+  });
+
+  final int grammes;
+  final double glucides;
+  final String? paquet;
+  final int min;
+  final int max;
+  final int pas;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final paquetConnu = paquet?.trim();
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Text(
+                  'Quantité consommée',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+              ),
+              Text(
+                '$grammes g',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.green,
+                ),
+              ),
+            ],
+          ),
+          Text(
+            paquetConnu == null || paquetConnu.isEmpty
+                ? '≈ ${glucides.round()} g de glucides'
+                : '≈ ${glucides.round()} g de glucides · paquet de '
+                    '$paquetConnu',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          Row(
+            children: <Widget>[
+              IconButton(
+                icon: const Icon(LucideIcons.minus),
+                tooltip: 'Moins $pas g',
+                onPressed:
+                    grammes <= min ? null : () => onChanged(grammes - pas),
+              ),
+              Expanded(
+                child: Slider(
+                  value: grammes.toDouble(),
+                  min: min.toDouble(),
+                  max: max.toDouble(),
+                  divisions: (max - min) ~/ pas,
+                  activeColor: AppColors.green,
+                  label: '$grammes g',
+                  onChanged: (v) => onChanged((v / pas).round() * pas),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(LucideIcons.plus),
+                tooltip: 'Plus $pas g',
+                onPressed:
+                    grammes >= max ? null : () => onChanged(grammes + pas),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 
