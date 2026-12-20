@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
-
 import 'package:http/http.dart' as http;
 
 import '../models/chat_message.dart';
@@ -55,13 +55,70 @@ class GeminiAgent implements AgentService {
   static const _maxToursOutils = 3;
   static const _attente = Duration(milliseconds: 900);
 
-  /// Delai maximum d'un appel.
+  /// Delai maximum d'un seul appel.
   ///
-  /// Trente secondes et non quarante-cinq : passe ce delai, mieux vaut la
-  /// reponse de l'agent local, qui arrive tout de suite, qu'une reponse du
-  /// modele que le patient n'attendra pas. Un depassement n'est d'ailleurs
-  /// jamais relance, voir `_post` : relancer une attente, c'est la doubler.
-  static const _delaiMaximum = Duration(seconds: 30);
+  /// Soixante secondes, et non trente : sur une connexion mobile lente,
+  /// trente secondes suffisaient a peine a envoyer la question et son
+  /// contexte, et le patient recevait la reponse de secours alors que le
+  /// modele allait repondre. Mieux vaut attendre que repondre a cote.
+  ///
+  /// Un depassement n'est jamais relance, voir `_post` : relancer une
+  /// attente, c'est la doubler.
+  static const _delaiParAppel = Duration(seconds: 60);
+
+  /// Budget de l'echange entier, tours d'outils compris.
+  ///
+  /// Le delai ci-dessus borne un appel, pas la question : avec la boucle
+  /// d'outils, quatre appels lents mettraient quatre minutes. Le budget
+  /// est pris une fois au debut et se consomme ; chaque appel n'obtient
+  /// que ce qu'il en reste. Deux minutes est long pour un ecran qui
+  /// tourne, mais c'est une borne, pas une attente ordinaire : une
+  /// reponse arrive d'habitude en quelques secondes.
+  static const _budgetTotal = Duration(seconds: 120);
+
+  /// En dessous, inutile de tenter un appel de plus : il ne fera
+  /// qu'echouer sur le temps restant.
+  static const _resteMinimum = Duration(seconds: 5);
+
+  /// Traduit l'echec d'un appel en une phrase lisible sous le message.
+  ///
+  /// Sans cela, le patient lisait « ClientException: Failed to fetch,
+  /// uri=https://generativelanguage.googleapis.com/v1beta/... » en petits
+  /// caracteres : une adresse technique qui ne lui apprend rien et qui
+  /// laisse croire a un defaut de l'application.
+  ///
+  /// Le detail n'est pas perdu pour autant : il part dans la console de
+  /// debogage, ou le groupe le retrouve.
+  static String _causeLisible(Object error) {
+    debugPrint('Sokkar : appel a Gemini impossible — $error');
+
+    final texte = error.toString().toLowerCase();
+    final reseau = texte.contains('failed to fetch') ||
+        texte.contains('failed host lookup') ||
+        texte.contains('socketexception') ||
+        texte.contains('clientexception') ||
+        texte.contains('connection');
+    if (reseau) {
+      return 'Sokkar n\'a pas pu etre joint. Verifiez votre connexion.';
+    }
+    return 'Sokkar n\'a pas pu etre joint.';
+  }
+
+  /// Ce qu'un appel peut encore attendre : le reste du budget, borne par
+  /// le delai d'un appel.
+  ///
+  /// Leve si le budget est epuise, plutot que de lancer une requete dont
+  /// on sait qu'elle n'aura pas le temps d'aboutir.
+  static Duration _delaiRestant(DateTime echeance) {
+    final reste = echeance.difference(clock.now());
+    if (reste < _resteMinimum) {
+      throw const AgentUnavailable(
+        'Le modele a ete trop lent a repondre. La connexion est '
+        'peut-etre trop lente.',
+      );
+    }
+    return reste < _delaiParAppel ? reste : _delaiParAppel;
+  }
 
   static bool _estPassagere(int code) =>
       code == 429 || code == 500 || code == 502 || code == 503;
@@ -80,12 +137,19 @@ class GeminiAgent implements AgentService {
     final outils = context.tools;
     final contents = _buildContents(question, context);
 
+    // Le budget demarre ici, pas a chaque appel : c'est la question du
+    // patient qui est chronometree, pas la mecanique interne.
+    // `clock.now()` et non `DateTime.now()` : l'horloge est remplaçable,
+    // donc la borne se vérifie dans un test à temps simulé au lieu de
+    // rester une intention écrite en commentaire.
+    final echeance = clock.now().add(_budgetTotal);
+
     // Boucle d'outils : le modele peut demander a consulter le journal, on
     // lui repond, il redemande au besoin. La borne evite qu'un modele qui
     // tourne en rond ne vide le quota.
     for (var tour = 0; tour <= _maxToursOutils; tour++) {
       final body = _requestBody(contents, avecOutils: outils != null);
-      final response = await _post(body);
+      final response = await _post(body, echeance);
 
       final blocked = _blockReason(response.body);
       if (blocked != null) {
@@ -187,7 +251,7 @@ class GeminiAgent implements AgentService {
         ],
       });
 
-  Future<http.Response> _post(String body) async {
+  Future<http.Response> _post(String body, DateTime echeance) async {
     final uri = Uri.https(_host, '/v1beta/models/$model:generateContent');
     final headers = <String, String>{
       'Content-Type': 'application/json',
@@ -201,22 +265,23 @@ class GeminiAgent implements AgentService {
       if (essai > 0) {
         await Future<void>.delayed(_attente * essai);
       }
+      final delai = _delaiRestant(echeance);
       try {
         response = await _client
             .post(uri, headers: headers, body: body)
-            .timeout(_delaiMaximum);
+            .timeout(delai);
       } on TimeoutException {
         // Pas de relance apres un depassement : les relances servent aux
         // erreurs qui reviennent vite (503, 429), pas a une attente deja
         // trop longue, qu'elles ne feraient que doubler. Le patient a
         // attendu assez ; l'agent local prend la suite.
         throw AgentUnavailable(
-          'Le modele n\'a pas repondu en '
-          '${_delaiMaximum.inSeconds} secondes.',
+          'Le modele n\'a pas repondu en ${delai.inSeconds} secondes. '
+          'La connexion est peut-etre trop lente.',
         );
       } on Exception catch (error) {
         if (essai == _maxRelances) {
-          throw AgentUnavailable('Appel impossible : $error');
+          throw AgentUnavailable(_causeLisible(error));
         }
         continue;
       }
@@ -267,7 +332,6 @@ class GeminiAgent implements AgentService {
         .map((p) => p['text'] as String? ?? '')
         .join();
   }
-
 
   /// Lit la réponse du modèle.
   ///
@@ -406,17 +470,12 @@ class GeminiAgent implements AgentService {
       if (context.readings.isNotEmpty) {
         final unit = context.profile.preferredUnit;
         resume.writeln(
-          'Mesures récentes : ${context.readings.take(20).map((r) =>
-              '${r.formatted(unit)} (${r.moment.label})').join(', ')}',
+          'Mesures récentes : ${context.readings.take(20).map((r) => '${r.formatted(unit)} (${r.moment.label})').join(', ')}',
         );
       }
       if (context.meals.isNotEmpty) {
         resume.writeln(
-          'Repas récents : ${context.meals.take(5).map((m) =>
-              m.estimatedCarbsG == null
-                  ? m.description
-                  : '${m.description} (~${m.estimatedCarbsG!.round()} g)')
-              .join(' ; ')}',
+          'Repas récents : ${context.meals.take(5).map((m) => m.estimatedCarbsG == null ? m.description : '${m.description} (~${m.estimatedCarbsG!.round()} g)').join(' ; ')}',
         );
       }
     } else {
@@ -458,7 +517,6 @@ class GeminiAgent implements AgentService {
       },
     ];
   }
-
 
   static String _errorMessage(String body) {
     try {

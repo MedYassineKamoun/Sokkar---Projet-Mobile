@@ -83,7 +83,7 @@ web/
   sqlite3.wasm     indispensable à la version web
 tool/
   extraire_aliments.py  régénère assets/aliments.json
-test/              135 tests
+test/              166 tests
 ```
 
 ## Trois règles à ne pas casser
@@ -143,16 +143,38 @@ le repli compte.
 
 Donc, dans `SokkarAgent` et `GeminiAgent` :
 
-- un appel qui dépasse **30 secondes** est abandonné, et **n'est pas
-  relancé** : relancer une attente, c'est la doubler, et le patient a déjà
-  trop attendu ;
+- un appel qui dépasse **60 secondes** est abandonné, et **n'est pas
+  relancé** : relancer une attente, c'est la doubler ;
+- l'**échange entier** dispose de **2 minutes**, tours d'outils compris.
+  Le délai ci-dessus borne un appel, pas la question : sans budget commun,
+  quatre appels lents d'affilée faisaient attendre quatre minutes. Le
+  budget est pris au début de la question et chaque appel n'obtient que ce
+  qu'il en reste ;
 - **toute** erreur bascule sur le repli local, pas seulement une
   `AgentUnavailable`. Une coupure réseau ou un défaut imprévu remontait
   jusqu'à l'écran de chat, qui restait sur son rond tournant sans jamais
   répondre ni expliquer ;
 - la réponse locale porte toujours la raison, en petits caractères sous le
-  message : « Réponse locale : le modèle n'a pas répondu en 30 secondes. »
-  Le patient doit savoir qui lui parle.
+  message. Le patient doit savoir qui lui parle.
+
+### Pourquoi 60 secondes et non 30
+
+Le délai était de 30 secondes. Sur une connexion mobile lente il était
+atteint **alors que le modèle allait répondre** : le patient recevait la
+réponse de secours sans savoir que sa connexion, et non Sokkar, en était
+la cause. Mieux vaut attendre que répondre à côté.
+
+Deux minutes est long pour un écran qui tourne, mais c'est une borne, pas
+une attente ordinaire. Pour que l'attente reste supportable, le rond
+tournant du chat se double d'une phrase : « Sokkar réfléchit… » au bout de
+8 secondes, puis « La connexion est lente, je patiente… » au bout de 25.
+Sans elle, un patient renvoie sa question et ajoute une attente à la
+première.
+
+Ces bornes se vérifient : `test/delai_agent_test.dart` simule le temps avec
+`fake_async`, et l'échéance est lue sur `clock.now()` plutôt que sur
+`DateTime.now()`, qui n'avance pas dans un test. Les quatre tests durent
+quelques millisecondes.
 
 Pour voir ce que votre clé accepte :
 
@@ -362,28 +384,6 @@ python tool/extraire_aliments.py assets/aliments.json
 Open Food Facts limite les recherches à environ 10 par minute ; le script
 attend 15 secondes entre deux pages et réessaie en cas de coupure.
 
-Limite à connaître : la base ne se met pas à jour toute seule, et un produit
-absent doit être saisi à la main.
-
-## Compte local
-
-Le mot de passe n'est pas stocké en clair : `Account` garde une empreinte
-SHA-256 avec un sel aléatoire par compte. Ce n'est pas une authentification
-sérieuse — quelqu'un qui a accès à l'appareil contourne tout cela. C'est
-suffisant pour le MVP, pas pour un usage réel.
-
-## Compte de démonstration
-
-À la toute première ouverture, l'application s'installe avec un patient
-déjà complet. On s'y connecte comme à n'importe quel compte :
-
-| Adresse | Mot de passe |
-| --- | --- |
-| `demo@sokkar.tn` | `demo2026` |
-
-Rien ne le distingue d'un compte ordinaire une fois ouvert : Karim Ben
-Salah, 54 ans, trois semaines de mesures, des repas, des activités et
-quatre conversations, dont une alerte d'hypoglycémie. Le questionnaire de profil est déjà répondu, donc la
 ### Le mur des 1000 résultats
 
 La première extraction s'était arrêtée à 666 produits alors qu'Open Food
@@ -418,9 +418,9 @@ d'annoncer l'ancien nombre de produits, alors que le fichier servi est à
 jour. Un rechargement forcé (Ctrl+Maj+R) suffit. Le symptôme est
 trompeur : tout est bon côté fichier, seul l'affichage retarde.
 
-connexion mène droit à l'accueil.
+Limite à connaître : la base ne se met pas à jour toute seule, et un produit
+absent doit être saisi à la main.
 
-`AppState.installeLaDemonstration` le pose au démarrage et s'arrête net si
 ## Identité du patient
 
 L'inscription demande un prénom, un nom, une adresse et un mot de passe ;
@@ -439,6 +439,28 @@ met l'application à jour garde son compte et son journal, avec un nom vide
 qu'il pourra remplir. Un compte sans nom est salué par la partie gauche de
 son adresse.
 
+## Compte local
+
+Le mot de passe n'est pas stocké en clair : `Account` garde une empreinte
+SHA-256 avec un sel aléatoire par compte. Ce n'est pas une authentification
+sérieuse — quelqu'un qui a accès à l'appareil contourne tout cela. C'est
+suffisant pour le MVP, pas pour un usage réel.
+
+## Compte de démonstration
+
+À la toute première ouverture, l'application s'installe avec un patient
+déjà complet. On s'y connecte comme à n'importe quel compte :
+
+| Adresse | Mot de passe |
+| --- | --- |
+| `demo@sokkar.tn` | `demo2026` |
+
+Rien ne le distingue d'un compte ordinaire une fois ouvert : Karim Ben
+Salah, 54 ans, trois semaines de mesures, des repas, des activités et
+quatre conversations, dont une alerte d'hypoglycémie. Le questionnaire de profil est déjà répondu, donc la
+connexion mène droit à l'accueil.
+
+`AppState.installeLaDemonstration` le pose au démarrage et s'arrête net si
 un compte existe déjà, quel qu'il soit : elle ne remplace jamais un patient
 réel et ne se rejoue pas. Elle laisse la session **fermée**, pour que
 l'application s'ouvre bien sur l'écran de connexion.
