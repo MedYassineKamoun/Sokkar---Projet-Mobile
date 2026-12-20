@@ -235,10 +235,17 @@ class LocalAgent implements AgentService {
         : 'Votre dernière glycémie est de '
             '${reading.formatted(context.profile.preferredUnit)}.';
 
-    return '$mesure\n\nJe peux vous aider sur trois choses : des idées de '
-        'repas adaptées à votre profil, un conseil sur l’activité '
-        'physique selon votre glycémie, et l’estimation des glucides '
-        'd’un repas que vous décrivez.\n\nSokkar conseille, il ne '
-        'remplace pas votre médecin.';
+    // Ce texte s'affiche quand le modèle n'a pas répondu. Il disait
+    // « je peux vous aider sur trois choses », ce qui était la description
+    // de l'ancien rôle, limité. Hors ligne, l'agent local sait vraiment
+    // faire ces trois choses — mais le dire ainsi laissait croire au
+    // patient que Sokkar ne sait rien faire d'autre, alors que c'est la
+    // connexion qui manque, pas la fonction.
+    return '$mesure\n\nJe n’ai pas pu joindre Sokkar à l’instant. En '
+        'attendant, je peux estimer les glucides d’un repas que vous '
+        'décrivez, proposer des idées de repas selon votre profil et '
+        'vous dire si le moment est bon pour bouger. Reposez votre '
+        'question dans un moment pour une réponse complète.'
+        '\n\nSokkar conseille, il ne remplace pas votre médecin.';
   }
 }

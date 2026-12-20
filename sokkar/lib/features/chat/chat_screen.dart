@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -137,8 +138,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(28),
-                        borderSide:
-                            const BorderSide(color: AppColors.green, width: 1.5),
+                        borderSide: const BorderSide(
+                            color: AppColors.green, width: 1.5),
                       ),
                     ),
                     onSubmitted: _send,
@@ -383,27 +384,84 @@ class _IdeaCard extends StatelessWidget {
   }
 }
 
-class _Typing extends StatelessWidget {
+/// Le rond qui tourne pendant que Sokkar repond.
+///
+/// Au bout de quelques secondes il se double d'une phrase. Sans elle, un
+/// patient sur une connexion lente ne sait pas si l'application attend ou
+/// si elle est bloquee, et il renvoie sa question — ce qui ne fait
+/// qu'ajouter une attente a la premiere.
+class _Typing extends StatefulWidget {
   const _Typing();
+
+  /// Quand la phrase apparaît, puis quand elle devient plus franche.
+  static const patience = Duration(seconds: 8);
+  static const patienceLongue = Duration(seconds: 25);
+
+  @override
+  State<_Typing> createState() => _TypingState();
+}
+
+class _TypingState extends State<_Typing> {
+  Timer? _court;
+  Timer? _long;
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    _court = Timer(_Typing.patience, () {
+      if (mounted) {
+        setState(() => _message = 'Sokkar réfléchit…');
+      }
+    });
+    _long = Timer(_Typing.patienceLongue, () {
+      if (mounted) {
+        setState(() => _message = 'La connexion est lente, je patiente…');
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _court?.cancel();
+    _long?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final message = _message;
+
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.only(left: 44, bottom: 12),
+        margin: const EdgeInsets.only(left: 44, bottom: 12, right: 20),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: const SizedBox(
-          width: 18,
-          height: 18,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: AppColors.green,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.green,
+              ),
+            ),
+            if (message != null) ...<Widget>[
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  message,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

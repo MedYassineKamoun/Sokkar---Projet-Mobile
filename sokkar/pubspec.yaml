@@ -21,6 +21,12 @@ dependencies:
   # Appel HTTP vers l'API Gemini.
   http: ^1.2.2
 
+  # Horloge remplaçable, pour le budget de temps d'un échange avec le
+  # modèle. `DateTime.now()` n'avance pas dans un test à temps simulé :
+  # une borne écrite avec lui ne serait jamais vérifiée, seulement
+  # espérée. Paquet de l'équipe Dart, déjà présent en transitif.
+  clock: ^1.1.1
+
   # Empreinte du mot de passe du compte local (F1). Ce n'est pas une
   # authentification serveur : voir « Compte local » dans le README.
   crypto: ^3.0.5
@@ -58,6 +64,10 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   drift_dev: ^2.35.3
   build_runner: ^2.17.1
+
+  # Temps simulé : les bornes d'attente de l'agent se vérifient en
+  # quelques millisecondes au lieu de deux minutes par test.
+  fake_async: ^1.3.1
 
 flutter:
   uses-material-design: true
