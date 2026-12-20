@@ -120,18 +120,28 @@ class _Segment extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(SegmentedPicker.pillRadius),
+          // Un libellé plus long que son tiers de largeur passait à la
+          // ligne et débordait de la pastille sur un écran étroit. Il
+          // rétrécit plutôt que de se couper : les trois segments ont la
+          // même largeur, et c'est au texte de s'y faire.
           child: Center(
-            child: AnimatedDefaultTextStyle(
-              duration: SegmentedPicker.slide,
-              // Le style d'un segment ne se fond pas dans celui de l'écran :
-              // la famille doit être citée, comme pour les boutons.
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 15,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                color: selected ? Colors.white : AppColors.navy,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: AnimatedDefaultTextStyle(
+                  duration: SegmentedPicker.slide,
+                  // Le style d'un segment ne se fond pas dans celui de l'écran :
+                  // la famille doit être citée, comme pour les boutons.
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 15,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: selected ? Colors.white : AppColors.navy,
+                  ),
+                  child: Text(label, maxLines: 1, softWrap: false),
+                ),
               ),
-              child: Text(label),
             ),
           ),
         ),

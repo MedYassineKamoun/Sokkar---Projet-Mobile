@@ -96,4 +96,46 @@ void main() {
     expect(styleOf(tester, 'Faible').fontFamily, AppTheme.fontFamily);
     expect(styleOf(tester, 'Élevée').fontFamily, AppTheme.fontFamily);
   });
+
+  testWidgets('un libellé trop long rétrécit au lieu de déborder',
+      (tester) async {
+    // Sur un écran de 320 points, « Sans préciser » passait à la ligne et
+    // sortait de la pastille : le troisième segment du sexe était illisible.
+    const etroit = 320.0 - 40; // la largeur de l'écran moins les marges
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: etroit,
+              child: SegmentedPicker<String>(
+                values: const <String>['Femme', 'Homme', 'Sans préciser'],
+                labelOf: (o) => o,
+                value: 'Homme',
+                onChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+
+    final libelle = tester.widget<Text>(find.text('Sans préciser'));
+    expect(libelle.maxLines, 1, reason: 'jamais sur deux lignes');
+
+    // Ce qui compte est la place occupée à l'écran, pas la taille que le
+    // texte voudrait : `FittedBox` le réduit par une transformation, et
+    // `getSize` sur le `Text` rendrait sa taille d'avant réduction.
+    final boite = find.ancestor(
+      of: find.text('Sans préciser'),
+      matching: find.byType(FittedBox),
+    );
+    final rendu = tester.getSize(boite);
+    expect(rendu.width, lessThanOrEqualTo(etroit / 3));
+    expect(rendu.height, lessThan(SegmentedPicker.height));
+  });
+
 }
