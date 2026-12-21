@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../models/account.dart';
@@ -18,6 +19,7 @@ import 'journal_tools.dart';
 import 'local_store.dart';
 import 'migration.dart';
 import 'repository.dart';
+import '../services/cloud_service.dart';
 
 /// État de l'application.
 ///
@@ -281,6 +283,9 @@ class AppState extends ChangeNotifier {
     await _ecrisReglage(<String, Object?>{'deconnecte': false});
     _signedIn = true;
     notifyListeners();
+    if (account.email != JeuDeDemonstration.email) {
+      unawaited(CloudService.connecte(account.email, password));
+    }
   }
 
   /// `true` si l'e-mail et le mot de passe correspondent au compte local.
@@ -299,6 +304,9 @@ class AppState extends ChangeNotifier {
       await _ecrisReglage(<String, Object?>{'deconnecte': false});
       _signedIn = true;
       notifyListeners();
+      if (account.email != JeuDeDemonstration.email) {
+      unawaited(CloudService.connecte(account.email, password));
+      }
     }
     return ok;
   }
@@ -311,6 +319,7 @@ class AppState extends ChangeNotifier {
     await _ecrisReglage(<String, Object?>{'deconnecte': true});
     _signedIn = false;
     notifyListeners();
+    unawaited(CloudService.signOut());
   }
 
   // --- Profil (F2) ---
@@ -323,6 +332,7 @@ class AppState extends ChangeNotifier {
     await _repository.saveProfile(id, profile);
     _profile = profile;
     notifyListeners();
+    unawaited(CloudService.saveProfile(profile.toJson()));
   }
 
   Future<void> setUnit(GlucoseUnit unit) async {
@@ -635,6 +645,7 @@ class AppState extends ChangeNotifier {
   /// Une seule ligne suffit en base : les clés étrangères en cascade
   /// emportent profil, journal, conversations et messages.
   Future<void> eraseEverything() async {
+    unawaited(CloudService.erase());
     await _repository.eraseEverything();
     await _store.clearAll();
     _accountId = null;
