@@ -58,6 +58,7 @@ dependencies:
   firebase_auth: ^7.2.0
   cloud_firestore: ^7.3.0
   firebase_ai: ^5.3.0
+  firebase_app_check: ^0.5.3
 
   # Firebase n'est volontairement pas utilisé : l'application est entièrement
   # locale. Voir la section « Architecture locale » du README.

@@ -10,6 +10,9 @@ import 'agent_prompt.dart';
 import 'agent_tools.dart';
 import 'agent_service.dart';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_agent.dart';
+
 /// Agent branché sur l'API Gemini.
 ///
 /// La clé n'est jamais écrite dans le dépôt : elle est injectée au lancement
@@ -543,7 +546,10 @@ class AgentUnavailable implements Exception {
 /// relais et le motif est affiché, plutôt que de laisser le chat muet.
 class SokkarAgent implements AgentService {
   SokkarAgent({AgentService? remote, AgentService local = const LocalAgent()})
-      : _remote = remote ?? (GeminiAgent.isConfigured ? GeminiAgent() : null),
+      : _remote = remote ??
+            (GeminiAgent.isConfigured
+                ? GeminiAgent()
+                : (Firebase.apps.isNotEmpty ? FirebaseAgent() : null)),
         _local = local;
 
   final AgentService? _remote;
