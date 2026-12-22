@@ -35,7 +35,7 @@ dependencies:
   fl_chart: ^0.69.0
 
   # Jeu d'icônes des maquettes : traits fins et bouts arrondis.
-  lucide_icons_flutter: ^3.0.0
+  lucide_icons_flutter: ^4.0.5
   drift: ^2.35.4
   drift_flutter: ^0.3.1
   sqlite3_flutter_libs: ^0.6.0+eol
@@ -55,8 +55,16 @@ dependencies:
   # de 8 h partirait à 9 h en Tunisie.
   flutter_timezone: ^4.1.1
 
-  # Firebase n'est volontairement pas utilisé : l'application est entièrement
-  # locale. Voir la section « Architecture locale » du README.
+  # Firebase, en arrière-plan seulement : SQLite reste la référence et
+  # l'application marche sans réseau. Authentication et Firestore ne font
+  # qu'un miroir du compte et du profil ; AI Logic appelle Gemini sans clé
+  # dans l'application, et App Check est ce qu'AI Logic exige pour cela.
+  # Voir les sections « Architecture locale » et « Firebase » du README.
+  firebase_core: ^5.3.0
+  firebase_auth: ^7.2.0
+  cloud_firestore: ^7.3.0
+  firebase_ai: ^5.3.0
+  firebase_app_check: ^0.5.3
 
 dev_dependencies:
   flutter_test:

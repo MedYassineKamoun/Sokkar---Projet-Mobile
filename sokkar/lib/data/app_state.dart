@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../models/account.dart';
@@ -7,6 +8,7 @@ import '../models/glucose_reading.dart';
 import '../models/meal.dart';
 import '../models/patient_profile.dart';
 import '../services/agent_service.dart';
+import '../services/cloud_service.dart';
 import '../services/gemini_agent.dart';
 import '../services/reminders.dart';
 import '../services/glucose_units.dart';
@@ -281,7 +283,21 @@ class AppState extends ChangeNotifier {
     await _ecrisReglage(<String, Object?>{'deconnecte': false});
     _signedIn = true;
     notifyListeners();
+    if (miroirAutorise(account.email)) {
+      unawaited(CloudService.connecte(account.email, password));
+    }
   }
+
+  /// `true` si ce compte a le droit d'avoir un miroir Firebase.
+  ///
+  /// Le compte de démonstration n'en a pas : il est identique sur tous les
+  /// appareils et son adresse n'appartient à personne, donc le premier à
+  /// se connecter prendrait l'adresse chez Firebase pour tous les autres.
+  /// `Account.create` met déjà l'adresse en minuscules ; la comparaison le
+  /// refait pour ne pas dépendre de cet ordre.
+  @visibleForTesting
+  static bool miroirAutorise(String email) =>
+      email.trim().toLowerCase() != JeuDeDemonstration.email;
 
   /// `true` si l'e-mail et le mot de passe correspondent au compte local.
   Future<bool> signIn({
@@ -299,6 +315,9 @@ class AppState extends ChangeNotifier {
       await _ecrisReglage(<String, Object?>{'deconnecte': false});
       _signedIn = true;
       notifyListeners();
+      if (miroirAutorise(account.email)) {
+        unawaited(CloudService.connecte(account.email, password));
+      }
     }
     return ok;
   }
@@ -311,6 +330,7 @@ class AppState extends ChangeNotifier {
     await _ecrisReglage(<String, Object?>{'deconnecte': true});
     _signedIn = false;
     notifyListeners();
+    unawaited(CloudService.signOut());
   }
 
   // --- Profil (F2) ---
@@ -323,6 +343,7 @@ class AppState extends ChangeNotifier {
     await _repository.saveProfile(id, profile);
     _profile = profile;
     notifyListeners();
+    unawaited(CloudService.saveProfile(profile.toJson()));
   }
 
   Future<void> setUnit(GlucoseUnit unit) async {
@@ -635,6 +656,7 @@ class AppState extends ChangeNotifier {
   /// Une seule ligne suffit en base : les clés étrangères en cascade
   /// emportent profil, journal, conversations et messages.
   Future<void> eraseEverything() async {
+    unawaited(CloudService.erase());
     await _repository.eraseEverything();
     await _store.clearAll();
     _accountId = null;

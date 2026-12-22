@@ -73,9 +73,7 @@ class _SigninScreenState extends State<SigninScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: AuthCard(
                   title: 'Me connecter',
-                  child: hasAccount
-                      ? _buildForm()
-                      : const _NoAccount(),
+                  child: hasAccount ? _buildForm() : const _NoAccount(),
                 ),
               ),
             ),

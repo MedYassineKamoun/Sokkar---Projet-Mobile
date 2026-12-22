@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// Règles du projet sokkar-dae90.
+//
+// Un patient ne lit et n'écrit que son propre document. Tout le reste est
+// refusé : sans la règle finale, une collection ajoutée plus tard serait
+// ouverte par défaut.
+//
+// Ces règles ne s'appliquent QUE si elles sont déployées :
+//   firebase deploy --only firestore:rules
+// Tant que la console est en mode test, ce fichier ne protège rien.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

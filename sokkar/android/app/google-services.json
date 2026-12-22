@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "896485118741",
+    "project_id": "sokkar-dae90",
+    "storage_bucket": "sokkar-dae90.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:896485118741:android:e4da9292e86a5dbc29cf1c",
+        "android_client_info": {
+          "package_name": "tn.indp2a.sokkar"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB3mCLjE87TwVPud9K1ZInn9R201KLxYsI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -43,7 +43,9 @@ le **Profil**.
 Deux points à connaître avant de juger :
 
 - **l'assistant répond sans clé Gemini**, mais avec l'agent local, et
-  chaque réponse le dit sous le message. Les idées de repas tiennent
+  chaque réponse le dit sous le message. C'est aussi ce qui se passe tant
+  que votre navigateur n'a pas son jeton App Check de débogage (voir la
+  section « Firebase »). Les idées de repas tiennent
   compte du profil et des aliments exclus ; elles sont simplement moins
   fines. Pour l'IA complète, voir le chemin 2 ;
 - **les rappels sont grisés.** Un navigateur ne sait pas programmer une
@@ -102,9 +104,11 @@ savoir :
 - il faut **Android 10 ou plus récent**. En dessous, l'installation
   échoue sans explication claire : c'est le `minSdk = 29` choisi pour la
   sécurité, pas une panne ;
-- sans `--dart-define-from-file`, l'APK n'emporte pas de clé et le chat
-  répond avec l'agent local. Avec l'option, **la clé est en clair dans
-  l'APK** : un tel fichier ne se partage pas ;
+- sans `--dart-define-from-file`, l'APK n'emporte pas de clé : le chat
+  essaie Firebase AI Logic, que l'App Check de production (Play
+  Integrity, pas encore branché) refuse, puis répond avec l'agent local.
+  Avec l'option, **la clé est en clair dans l'APK** : un tel fichier ne se
+  partage pas ;
 - `--no-tree-shake-icons` traînait dans nos commandes sans raison. Vérifié
   en construisant sans : l'APK passe de 81,7 à 79,7 Mo, parce que Flutter
   réduit alors `lucide.ttf` de 916 Ko à 17 Ko. Le drapeau n'est utile que
@@ -126,14 +130,18 @@ développement sauf l'APK.
 
 ## Architecture locale
 
-**L'application ne dépend d'aucun serveur.** Firebase n'est pas utilisé :
-tout est stocké sur l'appareil et la base d'aliments est embarquée.
+**L'application fonctionne sans serveur.** Tout est stocké sur l'appareil
+(SQLite), la base d'aliments est embarquée, et Firebase n'ajoute que trois
+choses en arrière-plan : un miroir du compte (Authentication), un miroir du
+profil (Firestore) et l'accès à Gemini sans clé dans l'application (AI
+Logic). Hors connexion, rien ne s'arrête.
 
 ```
 Écrans  ──►  AppState (ChangeNotifier)  ──►  Repository  ──►  SQLite (drift)
                     │
                     ├──►  SafetyRules        règles codées, hors réseau
                     ├──►  FoodRepository     assets/aliments.json
+                    ├──►  CloudService       miroir Firebase, erreurs avalées
                     └──►  SokkarAgent        Gemini, sinon repli local
                                 │
                                 └──►  JournalTools   lecture seule du journal
@@ -152,6 +160,7 @@ plus que les préférences d'affichage.
 
 ```
 lib/
+  firebase_options.dart   généré par FlutterFire CLI (identifiants, pas de secret)
   core/
     theme/         palette, ombres et thème repris des maquettes
     constants/     textes imposés (rappel médical, mention d'estimation)
@@ -171,7 +180,9 @@ lib/
     agent_service.dart   contrat de l'agent + repli local
     agent_prompt.dart    consigne système — du texte, pas du code
     agent_tools.dart     déclaration des outils et leurs bornes
-    gemini_agent.dart    appel à l'API Gemini
+    gemini_agent.dart    appel à l'API Gemini (clé de développement)
+    firebase_agent.dart  appel à Gemini par Firebase AI Logic, sans clé
+    cloud_service.dart   miroir Firebase du compte et du profil
     reminders.dart       rappels quotidiens (F10)
   features/        un dossier par écran (01 à 08)
     scan/barcode_camera.dart  lecture du code-barres (F5)
@@ -186,7 +197,7 @@ web/
   sqlite3.wasm     indispensable à la version web
 tool/
   extraire_aliments.py  régénère assets/aliments.json
-test/              166 tests
+test/              173 tests
 ```
 
 ## Trois règles à ne pas casser
@@ -204,6 +215,81 @@ et ne doivent jamais y être ajoutés. Un test le vérifie.
 **3. Les valeurs nutritionnelles ne s'inventent pas.** Tout ce qui est dans
 `assets/aliments.json` vient d'Open Food Facts. N'ajoutez jamais un produit
 avec des chiffres estimés de tête.
+
+## Firebase
+
+Projet `sokkar-dae90`, plan gratuit Spark. `firebase_options.dart` et
+`android/app/google-services.json` sont dans le dépôt : pour compiler, il
+n'y a rien à configurer.
+
+**Ce qui est branché**
+
+| Service | Rôle | Où |
+|---|---|---|
+| Authentication (e-mail, mot de passe) | miroir du compte local, créé à l'inscription ou à la première connexion | `CloudService.connecte` |
+| Firestore | miroir à sens unique du profil, dans `users/{uid}` ; effacé par « Effacer mes données » | `CloudService.saveProfile`, `erase` |
+| AI Logic | Gemini sans clé dans l'application | `FirebaseAgent` |
+| App Check | exigé par AI Logic depuis le 2 novembre 2026 | `main.dart` |
+
+**Le compte local reste la référence.** `CloudService` avale toutes ses
+erreurs et les écritures Firestore ne sont jamais attendues : sans réseau,
+Firestore met les écritures en file, et un `await` y gèlerait l'écran. La
+connexion depuis un autre appareil n'existe donc pas encore (voir « Reste à
+faire »).
+
+**Règles Firestore** : `firestore.rules`, à la racine du projet Flutter.
+Chacun ne lit et n'écrit que `users/{uid}` ; tout le reste est refusé, pour
+qu'une collection ajoutée plus tard ne soit pas ouverte par défaut.
+
+```
+match /users/{uid}/{document=**} {
+  allow read, write: if request.auth != null && request.auth.uid == uid;
+}
+match /{document=**} {
+  allow read, write: if false;
+}
+```
+
+**Ce fichier ne protège rien tant qu'il n'est pas déployé** :
+
+```
+firebase deploy --only firestore:rules
+```
+
+Tant que la console est restée en mode test, le profil de santé de chaque
+patient est lisible par quiconque a la clé — et la clé est dans le dépôt.
+C'est la première chose à vérifier dans la console, avant toute saisie de
+vraies données.
+
+**Qui répond au chat**, dans cet ordre : `GeminiAgent` si une clé est
+passée par `--dart-define` ; sinon `FirebaseAgent` si Firebase est
+initialisé ; dans tous les cas `LocalAgent` si l'appel échoue. Les tests ne
+initialisent pas Firebase et restent donc sur l'agent local.
+`FirebaseAgent` est plus simple que `GeminiAgent` : il n'utilise pas les
+outils `JournalTools`, il reçoit directement les mesures et repas récents.
+
+### App Check : jeton de débogage, une fois par navigateur
+
+Sans jeton enregistré, le chat affiche « Réponse locale : Firebase App Check
+token is invalid ». En développement :
+
+1. lancer l'application sur le port habituel :
+   `flutter run -d chrome --web-port=8080` ;
+2. ouvrir la console du navigateur (F12) et copier la ligne
+   `AppCheck debug token: …` ;
+3. console Firebase → *Security → App Check → Apps* → l'application web →
+   ⋮ → *Manage debug tokens* → ajouter le jeton.
+
+Le jeton est lié au navigateur et au port : chaque développeur fait cette
+opération pour lui. **Ne jamais committer un jeton.** Le drapeau
+`FIREBASE_APPCHECK_DEBUG_TOKEN` de `web/index.html` est conditionné à
+`localhost` : sur une version web publiée, il ne s'active pas. Le retirer à
+la main avant chaque build aurait fini par être oublié une fois. Sur
+Android, le jeton apparaît dans la sortie de `flutter run`.
+
+Seul le fournisseur de **débogage** est branché. Play Integrity (Android) et
+reCAPTCHA Enterprise (web publié) ne le sont pas : un APK distribué ne peut
+donc pas encore joindre Gemini par AI Logic.
 
 ## Clé Gemini
 
@@ -535,7 +621,14 @@ volontairement asymétrique, et deux tests le tiennent :
   besoins énergétiques, donc une recommandation alimentaire ;
 - le **prénom et le nom** ne quittent jamais l'appareil. Ils servent à
   saluer sur l'accueil et à intituler l'écran de profil, rien d'autre.
-  C'est ce que la phrase de consentement promet depuis le début.
+  C'est ce que la phrase de consentement promet depuis le début ;
+- l'**e-mail et le mot de passe** partent à Firebase Authentication pour le
+  miroir du compte, et le **profil de santé** (âge, poids, traitement…)
+  est copié dans Firestore sous l'identifiant du compte. Ni le prénom ni
+  le nom n'y figurent, et **la phrase de consentement le dit** : « Mon
+  profil de santé et mon e-mail sont sauvegardés chez Firebase. Mon nom
+  n'est envoyé ni à l'IA, ni au cloud. » Un consentement qui tairait le
+  transfert ne vaudrait rien pour une application de santé.
 
 Les trois colonnes sont arrivées avec la **version 2 du schéma**. Elles ont
 une valeur par défaut et la migration les ajoute en place : un patient qui
@@ -599,7 +692,9 @@ les laisse extraire par `adb backup`. Pour Sokkar, ce sont les glycémies,
 les repas et les conversations avec l'IA qui partaient ainsi. C'est la
 mesure la plus importante des quatre. En contrepartie, un patient qui
 change de téléphone repart de zéro ; tant qu'il n'y a pas d'export, c'est
-le prix de la confidentialité.
+le prix de la confidentialité. Depuis le miroir Firebase, seul le profil
+est copié dans le cloud : le journal, les repas et les conversations
+restent sur l'appareil.
 
 **Un récepteur exporté en moins.** Un greffon d'AndroidX déclare
 `ProfileInstallReceiver` comme joignable par n'importe quelle application
@@ -653,10 +748,11 @@ Deux corrections par rapport à la version d'origine :
 La table de symboles (`--split-debug-info`) est publiée à part : sans
 elle, une pile d'appels d'un APK obfusqué est illisible.
 
-**L'APK produit ici n'a pas de clé Gemini**, et répond donc avec l'agent
-local. C'est volontaire : la clé finirait en clair dans le `libapp.so`,
-donc entre les mains de quiconque télécharge l'artefact. Pour une
-démonstration avec l'IA, construire en local avec sa propre clé.
+**L'APK produit ici n'a pas de clé Gemini.** C'est volontaire : la clé
+finirait en clair dans le `libapp.so`, donc entre les mains de quiconque
+télécharge l'artefact. Il tente Firebase AI Logic, mais sans App Check de
+production la requête est refusée et le chat répond avec l'agent local.
+Pour une démonstration avec l'IA, construire en local avec sa propre clé.
 
 Trois secrets sont à créer dans `Settings > Secrets and variables >
 Actions` : `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_PASSWORD`. Sans
@@ -666,16 +762,19 @@ eux, l'atelier s'arrête avec un message qui le dit.
 
 | Prévu | Fait | Pourquoi |
 |---|---|---|
-| Firebase Authentication | compte local avec empreinte | pas de serveur |
-| Firestore | SQLite local (`drift`) | pas de serveur ; marche hors connexion |
-| Cloud Function devant Gemini | appel direct depuis l'application | pas de serveur |
-| Clé API côté serveur (section 11) | clé injectée au lancement | **la clé finit dans le binaire** |
+| Firebase Authentication | compte local avec empreinte, **reflété** dans Firebase | le local reste la référence hors connexion ; pas de connexion depuis un autre appareil |
+| Firestore | SQLite local (`drift`) et **miroir du profil** | le journal n'est pas synchronisé ; marche hors connexion |
+| Cloud Function devant Gemini | Firebase AI Logic, sans Cloud Function | AI Logic marche sur le plan gratuit |
+| Clé API côté serveur (section 11) | aucune clé via AI Logic ; clé de développement seulement avec `GeminiAgent` | **App Check de production manquant** |
 | Open Food Facts en direct | base extraite et embarquée | fonctionne hors ligne |
 
-Quatre de ces écarts se défendent. Le quatrième, non : ne publiez pas un APK
-contenant une clé que vous tenez à garder.
+L'écart sur la clé est refermé par AI Logic, à une condition qui n'est pas
+remplie : l'App Check de production. Tant que seul le fournisseur de débogage
+existe, le chat par Firebase ne marche que sur les navigateurs dont le jeton
+est enregistré. Ne publiez pas un APK contenant une clé que vous tenez à
+garder.
 
-### La suite, et une bonne nouvelle
+### Ce que Firebase apporte, et ce qui manque
 
 Vérifié sur la documentation officielle de Firebase :
 
@@ -686,16 +785,17 @@ Vérifié sur la documentation officielle de Firebase :
   par le projet Firebase et App Check — obligatoire depuis le 2 novembre
   2026.
 
-C'est donc AI Logic, et non une Cloud Function, qui referme le seul écart
-gênant, et gratuitement. Le code s'y prête : `AgentService` est une
-interface, `SokkarAgent` en est une implémentation parmi d'autres possibles,
-et le repli local resterait intact.
+C'est donc AI Logic, et non une Cloud Function, qui referme l'écart sur la
+clé, et gratuitement. Elle est branchée : `FirebaseAgent` implémente
+`AgentService` à côté de `GeminiAgent`, et le repli local est resté
+intact. Il lui manque l'App Check de production.
 
-Pour Firestore, mon avis est de **ne pas remplacer SQLite** : les outils de
+Pour Firestore, le choix est de **ne pas remplacer SQLite** : les outils de
 l'agent calculent des moyennes sur jusqu'à 180 jours, ce qui est du travail
 de SQL, et un patient sans réseau est le cas normal. Un miroir Firestore à
-sens unique par `uid` donnerait la sauvegarde et les règles par utilisateur
-sans la résolution de conflits. `Repository` est la couture prévue pour ça.
+sens unique par `uid` donne la sauvegarde et les règles par utilisateur
+sans la résolution de conflits. Il ne couvre aujourd'hui que le profil ;
+`Repository` est la couture prévue pour étendre au journal.
 
 ## Tests
 
@@ -703,10 +803,11 @@ sans la résolution de conflits. `Repository` est la couture prévue pour ça.
 flutter test
 ```
 
-135 tests : seuils d'alerte aux bornes exactes, conversions d'unités, compte
+173 tests : seuils d'alerte aux bornes exactes, conversions d'unités, compte
 local, repérage des symptômes, lectures et écritures du dépôt SQLite, tour
-complet d'appel d'outil chez l'agent, typographie des boutons, et contraste
-des couleurs sur les fonds où elles servent.
+complet d'appel d'outil chez l'agent, budget de temps du modèle sur une
+connexion lente, miroir Firebase qui ne bloque jamais l'écran, typographie
+des boutons, et contraste des couleurs sur les fonds où elles servent.
 
 Plusieurs de ces tests existent parce qu'un défaut est passé : un libellé de
 bouton rendu dans la mauvaise police, deux messages de la même seconde
@@ -721,9 +822,9 @@ cahier des charges, section 13).
 
 | | Exigence | État |
 |---|---|---|
-| F1 | Compte et consentement | compte local, inscription et connexion |
+| F1 | Compte et consentement | compte local, inscription et connexion, reflétés dans Firebase |
 | F2 | Profil en 5 écrans | fait, modifiable depuis l'onglet Profil |
-| F3 | Chat avec l'agent | fait, Gemini ou repli local |
+| F3 | Chat avec l'agent | fait, Gemini (Firebase AI Logic ou clé de développement) ou repli local |
 | F4 | Repas en texte libre et estimation | fait, correction possible |
 | F5 | Fiche produit et avis | fait — caméra, code-barres tapé, ou nom |
 | F6 | Conseils sportifs | fait, dans le chat et à la saisie d'activité |
@@ -739,14 +840,30 @@ Fonctionnalités :
 - Compléter `assets/aliments.json` : l'extraction s'est arrêtée à 666 produits
   sur environ 4 000 (Open Food Facts a limité le débit)
 
-Firebase, dans cet ordre (voir « Écarts assumés » plus haut) :
+Firebase (le projet, le miroir du compte et du profil, et AI Logic sont
+faits ; voir « Firebase » plus haut), dans cet ordre :
 
-1. Créer le projet et le relier par FlutterFire CLI — étape 6 du cahier des
-   charges, toujours ouverte
-2. Firebase AI Logic à la place de l'appel direct à Gemini : c'est la seule
-   faille réelle, et elle se referme gratuitement
-3. Firebase Authentication à la place du compte local, pour obtenir un `uid`
-4. Firestore en miroir, si le point 3 est en place
+1. **Déployer `firestore.rules`**, et vérifier dans la console que le mode
+   test est bien terminé. Sans cela, le profil de santé de chaque patient
+   est lisible par quiconque a la clé. À faire avant toute saisie de
+   vraies données
+2. **App Check de production** : Play Integrity pour l'APK (empreinte
+   SHA-256 de la clé de signature à déclarer), reCAPTCHA Enterprise si la
+   version web est publiée. Sans cela, un APK distribué ne joint pas Gemini
+3. **Essayer sur un vrai téléphone.** L'APK se construit avec Firebase
+   (84,7 Mo, contre 79,7 sans) et le durcissement a survécu : sauvegardes
+   coupées, Android 10 minimum, caméra intacte, et les 52 classes du
+   greffon de notifications gardent leur nom dans le `mapping.txt`. Mais
+   rien n'a jamais tourné sur un appareil : les rappels après redémarrage
+   et le jeton de débogage Android restent à voir
+4. **Connexion depuis un autre appareil** : faire de Firebase Authentication
+   la référence quand le compte local est absent, et rapatrier le profil
+5. Étendre le miroir Firestore au **journal** (glycémies, repas, activités,
+   conversations) par `Repository`
+6. Donner à `FirebaseAgent` les outils de `JournalTools` : il reçoit
+   aujourd'hui les 20 dernières mesures dans le texte, là où `GeminiAgent`
+   peut calculer des moyennes sur 180 jours. L'IA est donc moins capable
+   par Firebase qu'avec une clé directe
 
 Qualité :
 
