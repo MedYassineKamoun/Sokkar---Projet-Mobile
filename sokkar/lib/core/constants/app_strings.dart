@@ -21,6 +21,11 @@ abstract final class AppStrings {
   static const consentLabel =
       'J\'accepte le traitement de mes données de santé.';
 
+  /// Le détail du consentement. Il dit où vont les données, parce qu'elles
+  /// ne restent plus sur l'appareil : depuis le miroir Firebase, le profil
+  /// de santé et l'e-mail sont aussi sauvegardés chez Google. Le nom, lui,
+  /// ne quitte jamais l'appareil — ni vers l'IA, ni vers le cloud.
   static const consentDetail =
-      'Mon nom et mon e-mail ne sont jamais envoyés à l\'IA.';
+      'Mon profil de santé et mon e-mail sont sauvegardés chez Firebase. '
+      'Mon nom n\'est envoyé ni à l\'IA, ni au cloud.';
 }
