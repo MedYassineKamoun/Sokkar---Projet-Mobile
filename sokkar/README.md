@@ -197,7 +197,7 @@ web/
   sqlite3.wasm     indispensable à la version web
 tool/
   extraire_aliments.py  régénère assets/aliments.json
-test/              166 tests
+test/              173 tests
 ```
 
 ## Trois règles à ne pas casser
@@ -237,14 +237,29 @@ Firestore met les écritures en file, et un `await` y gèlerait l'écran. La
 connexion depuis un autre appareil n'existe donc pas encore (voir « Reste à
 faire »).
 
-**Règles Firestore** : chacun ne lit et n'écrit que `users/{uid}`, rien
-d'autre.
+**Règles Firestore** : `firestore.rules`, à la racine du projet Flutter.
+Chacun ne lit et n'écrit que `users/{uid}` ; tout le reste est refusé, pour
+qu'une collection ajoutée plus tard ne soit pas ouverte par défaut.
 
 ```
 match /users/{uid}/{document=**} {
   allow read, write: if request.auth != null && request.auth.uid == uid;
 }
+match /{document=**} {
+  allow read, write: if false;
+}
 ```
+
+**Ce fichier ne protège rien tant qu'il n'est pas déployé** :
+
+```
+firebase deploy --only firestore:rules
+```
+
+Tant que la console est restée en mode test, le profil de santé de chaque
+patient est lisible par quiconque a la clé — et la clé est dans le dépôt.
+C'est la première chose à vérifier dans la console, avant toute saisie de
+vraies données.
 
 **Qui répond au chat**, dans cet ordre : `GeminiAgent` si une clé est
 passée par `--dart-define` ; sinon `FirebaseAgent` si Firebase est
@@ -267,9 +282,10 @@ token is invalid ». En développement :
 
 Le jeton est lié au navigateur et au port : chaque développeur fait cette
 opération pour lui. **Ne jamais committer un jeton.** Le drapeau
-`FIREBASE_APPCHECK_DEBUG_TOKEN` de `web/index.html` est réservé au
-développement : à retirer avant tout build web public. Sur Android, le jeton
-apparaît dans la sortie de `flutter run`.
+`FIREBASE_APPCHECK_DEBUG_TOKEN` de `web/index.html` est conditionné à
+`localhost` : sur une version web publiée, il ne s'active pas. Le retirer à
+la main avant chaque build aurait fini par être oublié une fois. Sur
+Android, le jeton apparaît dans la sortie de `flutter run`.
 
 Seul le fournisseur de **débogage** est branché. Play Integrity (Android) et
 reCAPTCHA Enterprise (web publié) ne le sont pas : un APK distribué ne peut
@@ -609,8 +625,10 @@ volontairement asymétrique, et deux tests le tiennent :
 - l'**e-mail et le mot de passe** partent à Firebase Authentication pour le
   miroir du compte, et le **profil de santé** (âge, poids, traitement…)
   est copié dans Firestore sous l'identifiant du compte. Ni le prénom ni
-  le nom n'y figurent. La phrase de consentement ne le dit pas encore :
-  voir « Reste à faire ».
+  le nom n'y figurent, et **la phrase de consentement le dit** : « Mon
+  profil de santé et mon e-mail sont sauvegardés chez Firebase. Mon nom
+  n'est envoyé ni à l'IA, ni au cloud. » Un consentement qui tairait le
+  transfert ne vaudrait rien pour une application de santé.
 
 Les trois colonnes sont arrivées avec la **version 2 du schéma**. Elles ont
 une valeur par défaut et la migration les ajoute en place : un patient qui
@@ -785,10 +803,11 @@ sans la résolution de conflits. Il ne couvre aujourd'hui que le profil ;
 flutter test
 ```
 
-135 tests : seuils d'alerte aux bornes exactes, conversions d'unités, compte
+173 tests : seuils d'alerte aux bornes exactes, conversions d'unités, compte
 local, repérage des symptômes, lectures et écritures du dépôt SQLite, tour
-complet d'appel d'outil chez l'agent, typographie des boutons, et contraste
-des couleurs sur les fonds où elles servent.
+complet d'appel d'outil chez l'agent, budget de temps du modèle sur une
+connexion lente, miroir Firebase qui ne bloque jamais l'écran, typographie
+des boutons, et contraste des couleurs sur les fonds où elles servent.
 
 Plusieurs de ces tests existent parce qu'un défaut est passé : un libellé de
 bouton rendu dans la mauvaise police, deux messages de la même seconde
@@ -824,22 +843,27 @@ Fonctionnalités :
 Firebase (le projet, le miroir du compte et du profil, et AI Logic sont
 faits ; voir « Firebase » plus haut), dans cet ordre :
 
-1. **App Check de production** : Play Integrity pour l'APK (empreinte
+1. **Déployer `firestore.rules`**, et vérifier dans la console que le mode
+   test est bien terminé. Sans cela, le profil de santé de chaque patient
+   est lisible par quiconque a la clé. À faire avant toute saisie de
+   vraies données
+2. **App Check de production** : Play Integrity pour l'APK (empreinte
    SHA-256 de la clé de signature à déclarer), reCAPTCHA Enterprise si la
-   version web est publiée. Sans cela, un APK distribué ne joint pas Gemini.
-   Retirer ensuite `FIREBASE_APPCHECK_DEBUG_TOKEN` de `web/index.html`
-2. **Tout tester sur Android.** Le SDK Android n'est pas installé sur la
-   machine de ce travail : le développement et les essais Firebase se sont
-   faits sur Chrome. Le build Android avec Firebase, les règles R8 et le
-   jeton de débogage Android restent à vérifier
-3. Mettre à jour la **phrase de consentement** : l'e-mail et le profil de
-   santé sont maintenant stockés chez Firebase
+   version web est publiée. Sans cela, un APK distribué ne joint pas Gemini
+3. **Essayer sur un vrai téléphone.** L'APK se construit avec Firebase
+   (84,7 Mo, contre 79,7 sans) et le durcissement a survécu : sauvegardes
+   coupées, Android 10 minimum, caméra intacte, et les 52 classes du
+   greffon de notifications gardent leur nom dans le `mapping.txt`. Mais
+   rien n'a jamais tourné sur un appareil : les rappels après redémarrage
+   et le jeton de débogage Android restent à voir
 4. **Connexion depuis un autre appareil** : faire de Firebase Authentication
    la référence quand le compte local est absent, et rapatrier le profil
 5. Étendre le miroir Firestore au **journal** (glycémies, repas, activités,
    conversations) par `Repository`
-6. Donner à `FirebaseAgent` les outils de `JournalTools`, et des tests
-   propres
+6. Donner à `FirebaseAgent` les outils de `JournalTools` : il reçoit
+   aujourd'hui les 20 dernières mesures dans le texte, là où `GeminiAgent`
+   peut calculer des moyennes sur 180 jours. L'IA est donc moins capable
+   par Firebase qu'avec une clé directe
 
 Qualité :
 
