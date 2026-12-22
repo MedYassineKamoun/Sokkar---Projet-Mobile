@@ -73,9 +73,7 @@ class _SigninScreenState extends State<SigninScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: AuthCard(
                   title: 'Me connecter',
-                  child: hasAccount
-                      ? _buildForm()
-                      : const _NoAccount(),
+                  child: hasAccount ? _buildForm() : const _NoAccount(),
                 ),
               ),
             ),
@@ -139,15 +137,9 @@ class _SigninScreenState extends State<SigninScreen> {
             decoration: InputDecoration(
               prefixIcon: const Icon(LucideIcons.lock),
               errorText: _error,
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscure ? Icons.visibility : Icons.visibility_off,
-              ),
-              onPressed: () {
-                setState(() {
-                  _obscure = !_obscure;
-                });
-              },
+              suffixIcon: ObscureToggle(
+                obscured: _obscure,
+                onToggle: () => setState(() => _obscure = !_obscure),
               ),
             ),
             onSubmitted: (_) => _submit(),
