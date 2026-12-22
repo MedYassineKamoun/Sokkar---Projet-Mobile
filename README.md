@@ -1,74 +1,190 @@
 # Sokkar · Votre partenaire IA
 
-Application mobile dont un agent IA guide les patients diabétiques (type 1 et
-type 2) dans leurs repas, leur activité physique et leur suivi au quotidien.
+Application mobile dont un agent IA accompagne les patients diabétiques
+(type 1 et type 2) dans leurs repas, leur activité physique et leur suivi
+quotidien. Les conseils sont personnalisés par le profil du patient, et les
+alertes de sécurité sont décidées par l'application elle-même, jamais par le
+modèle.
 
-Projet Mobile · Objectif 1 · INDP2A · 2026-2027.
+Projet Mobile · INDP2A · 2026-2027
 
 Mohamed Yassine Kamoun · Chedi Ben Salem · Seifeddine Arfaoui ·
 Rayhan Mokchaha · Ahmed Rayen Ben Hassine
+
+---
+
+## Essayer en deux minutes
+
+Aucune clé, aucun compte à créer.
+
+```bash
+git clone https://github.com/MedYassineKamoun/Sokkar---Projet-Mobile.git
+cd "Sokkar---Projet-Mobile/sokkar"
+flutter pub get
+flutter run -d chrome --web-port=8080
+```
+
+L'écran de connexion s'ouvre avec l'adresse déjà remplie.
+
+| Adresse | Mot de passe |
+|---|---|
+| `demo@sokkar.tn` | `demo2026` |
+
+Le compte s'installe au premier lancement avec trois semaines de journal :
+66 mesures, 14 repas, 5 activités et 4 conversations. De quoi voir tous les
+écrans remplis sans rien saisir.
+
+Deux réserves sur le navigateur, expliquées dans
+[le README de l'application](sokkar/README.md) : sans clé Gemini l'assistant
+répond en local et le dit, et les rappels sont grisés — un navigateur ne sait
+pas programmer de notification. L'APK Android, lui, les gère.
+
+---
+
+## Ce que fait l'application
+
+| | Fonctionnalité | État |
+|---|---|---|
+| F1 | Compte et consentement au traitement des données de santé | fait |
+| F2 | Profil patient en cinq écrans | fait |
+| F3 | Chat avec l'agent IA | fait |
+| F4 | Repas en texte libre, avec estimation des glucides | fait |
+| F5 | Scan de produit : fiche nutritionnelle et avis | fait |
+| F6 | Conseils sportifs | fait |
+| F7 | Alertes de sécurité (hypo- et hyperglycémie) | fait |
+| F8 | Journal de glycémie, avec graphique | fait |
+| F9 | Journal d'activités | fait |
+| F10 | Rappels | fait sur mobile |
+
+---
+
+## Installation et exécution
+
+### Le frontend
+
+Flutter 3.47.9 ou plus récent, puis les trois commandes ci-dessus. Pour
+l'assistant complet, chacun crée **sa propre** clé Gemini sur
+[Google AI Studio](https://aistudio.google.com/apikey) :
+
+```bash
+cp dart_define.example.json dart_define.json   # y coller sa clé
+flutter run -d chrome --web-port=8080 --dart-define-from-file=dart_define.json
+```
+
+La clé n'est jamais écrite dans le dépôt : `dart_define.json` est ignoré par
+Git.
+
+Pour Android :
+
+```bash
+flutter build apk --release
+```
+
+**Android 10 minimum.** L'APK produit est durci : code obfusqué par R8,
+sauvegardes système coupées, aucune permission superflue.
+
+### Le backend
+
+**Sokkar n'a pas de serveur à installer, et c'est un choix d'architecture.**
+
+Les données de santé restent sur l'appareil, dans une base SQLite. Un patient
+sans réseau est le cas normal, pas l'exception : il doit pouvoir noter une
+glycémie dans une salle d'attente. La logique métier tourne donc dans
+l'application — `SafetyRules` décide des alertes sans aucun appel réseau,
+`Repository` tient la persistance, `JournalTools` calcule les moyennes sur
+jusqu'à 180 jours.
+
+Firebase vient par-dessus, sans rien à déployer ni à démarrer :
+
+| Service | Rôle |
+|---|---|
+| Authentication | miroir du compte local |
+| Firestore | miroir du profil, un document par compte |
+| AI Logic | appelle Gemini **sans clé dans l'application** |
+| App Check | ce qu'AI Logic exige pour cela |
+
+La configuration (`firebase_options.dart`, `google-services.json`) est dans
+le dépôt : il n'y a rien à faire pour compiler. Une seule commande concerne
+le « backend », et elle ne se lance qu'une fois par projet Firebase :
+
+```bash
+firebase deploy --only firestore:rules
+```
+
+Elle applique [`sokkar/firestore.rules`](sokkar/firestore.rules), qui limite
+chaque patient à son propre document. **Tant qu'elle n'a pas été lancée, les
+profils ne sont pas protégés.**
+
+### La communication entre les deux
+
+Les écrans ne parlent jamais au réseau ni à la base. Ils lisent `AppState`,
+qui est la source unique de vérité, et se reconstruisent à chaque changement.
+`AppState` délègue : à `Repository` pour SQLite, à `SokkarAgent` pour l'IA, à
+`CloudService` pour le miroir Firebase. Aucune écriture Firebase n'est
+attendue par un écran — sans réseau, un `await` gèlerait l'affichage.
+
+```
+Écrans ──► AppState ──► Repository ──► SQLite (drift)
+               │
+               ├──► SafetyRules     règles codées, hors réseau
+               ├──► FoodRepository  assets/aliments.json
+               ├──► CloudService    miroir Firebase
+               └──► SokkarAgent     Gemini, sinon repli local
+```
+
+---
+
+## Technologies
+
+| Couche | Choix |
+|---|---|
+| Application | Flutter (Dart), Material 3 |
+| Base de données | SQLite via `drift` ; IndexedDB sur le web |
+| Sauvegarde | Cloud Firestore (profil seulement) |
+| Authentification | Firebase Authentication |
+| IA | Gemini, par Firebase AI Logic ou par clé de développement |
+| Base alimentaire | 1063 produits tunisiens extraits d'Open Food Facts |
+| Outils | Android Studio, VS Code, Git, GitHub, MobSF |
+
+La base alimentaire est **embarquée**, pas interrogée en ligne : le scan
+fonctionne donc sans réseau. Le script d'extraction est dans
+`sokkar/tool/extraire_aliments.py`.
+
+---
 
 ## Contenu du dépôt
 
 | Dossier | Contenu |
 |---|---|
-| `sokkar/` | L'application Flutter. Voir [son README](sokkar/README.md). |
-| `Documents et Livrables/` | Cahier des charges, présentation, étude de marché. |
-| `Pages/` | Maquettes des 16 écrans. |
-| `Logos/` | Logos et icônes. |
+| [`sokkar/`](sokkar/) | L'application Flutter, et [son README détaillé](sokkar/README.md) |
+| [`maquettes/`](maquettes/) | Les 17 écrans dessinés avant le développement |
 
-## Technologies
+Le cahier des charges, les présentations et l'étude de marché sont déposés
+sur l'espace du cours : ils alourdissaient le dépôt sans servir à qui vient
+lire ou construire l'application.
 
-Ce qui tourne aujourd'hui : Flutter (Dart) · SQLite via `drift` ·
-Gemini appelé directement · Open Food Facts, base extraite et embarquée.
+---
 
-Ce que le cahier des charges prévoit en plus : Firebase (Authentication,
-Firestore, Cloud Functions). **Rien n'en est encore branché.** L'application
-est entièrement locale et ne dépend d'aucun serveur : elle fonctionne hors
-connexion, ce qui est une qualité pour un patient qui consulte sa glycémie,
-mais trois exigences restent ouvertes. Le détail et les raisons sont dans
-[le README de l'application](sokkar/README.md).
+## Tests
 
-Les règles d'alerte, elles, sont bien appliquées **avant** tout appel à l'IA
-— simplement dans l'application plutôt que dans une Cloud Function.
+```bash
+cd sokkar && flutter test
+```
 
-## Installation de l'environnement
+173 tests : seuils d'alerte aux bornes exactes, conversions d'unités,
+persistance SQLite, tour complet d'appel d'outil chez l'agent, budget de
+temps du modèle sur une connexion lente, miroir Firebase qui ne bloque jamais
+l'écran, et contraste des couleurs.
 
-| | Étape | État |
-|---|---|---|
-| 1 | SDK Flutter depuis flutter.dev, ajouté au PATH | fait (3.47.9) |
-| 2 | Android Studio (SDK Android et émulateur) | à faire |
-| 3 | VS Code avec les extensions Flutter et Dart | à faire |
-| 4 | `flutter doctor` | fait |
-| 5 | Git et dépôt partagé | fait — [Sokkar---Projet-Mobile](https://github.com/MedYassineKamoun/Sokkar---Projet-Mobile) (privé) |
-| 6 | Projet Firebase relié via FlutterFire CLI | à faire |
+Plusieurs existent parce qu'un défaut est passé : un repas jamais mangé
+inscrit au journal, deux messages de la même seconde affichés à l'envers, un
+libellé rendu dans la mauvaise police. Ils ne sont pas décoratifs.
 
-Tant que l'étape 2 n'est pas faite, l'application se lance sur Chrome avec
-`flutter run -d chrome` ; l'émulateur Android demande le SDK Android.
-Rien n'a encore été essayé sur un vrai appareil Android.
-
-### Sur l'étape 6
-
-Deux choses vérifiées sur la documentation officielle, qui changent l'ordre
-de marche :
-
-- **Les Cloud Functions ne sont pas disponibles sur le plan gratuit Spark**
-  (toutes leurs lignes y sont marquées « Not applicable »). Il faut passer en
-  Blaze, donc attacher un moyen de paiement.
-- **Firebase AI Logic**, lui, fonctionne sur Spark avec l'API Gemini
-  Developer, et permet d'appeler Gemini **sans clé dans l'application** :
-  l'authentification passe par le projet Firebase et App Check.
-
-Autrement dit, l'intention de la section 11 du cahier des charges — « la clé
-API reste côté serveur, jamais dans l'application » — est atteignable sans
-Cloud Function et sans frais. À noter : l'application d'App Check est
-obligatoire depuis le 2 novembre 2026.
-
-Authentication (50 000 utilisateurs actifs) et Firestore (1 Gio, 20 000
-écritures et 50 000 lectures par jour) tiennent aussi dans le plan gratuit.
+---
 
 ## Avertissement
 
-Sokkar conseille, il ne remplace pas le médecin. Les seuils médicaux codés dans
-l'application viennent des recommandations de l'ADA et doivent être relus par
-un professionnel de santé avant tout usage réel.
+Sokkar conseille, il ne remplace pas le médecin. Les seuils médicaux codés
+dans l'application viennent des recommandations de l'ADA et **n'ont pas été
+relus par un professionnel de santé**. Ils ne doivent pas servir à décider
+d'un traitement.

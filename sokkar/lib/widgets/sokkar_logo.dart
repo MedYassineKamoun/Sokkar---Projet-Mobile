@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 
-/// La pierre du logo, découpée depuis `Logos/`.
+/// La pierre du logo, depuis `assets/logo_sokkar.png`.
 class SokkarLogo extends StatelessWidget {
   const SokkarLogo({this.size = 40, super.key});
 

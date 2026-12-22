@@ -13,3 +13,11 @@ GoogleService-Info.plist
 
 # Outils de session (chemins propres a une machine)
 .claude/
+
+# Documents de travail : gardés sur le poste, hors du dépôt.
+# Le dépôt porte le code et les maquettes ; le cahier des charges, les
+# présentations et les images sources vivent sur le disque et dans l'espace
+# de dépôt du cours. Ils alourdissaient le dépôt sans servir à personne qui
+# vient lire ou construire l'application.
+Documents et Livrables/
+Logos/
