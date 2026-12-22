@@ -22,8 +22,6 @@ ios/Pods/
 ios/.symlinks/
 
 # Ne jamais versionner les cles
-firebase_options.dart
-google-services.json
 GoogleService-Info.plist
 .env
 
