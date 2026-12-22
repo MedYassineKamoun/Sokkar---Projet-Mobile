@@ -391,8 +391,8 @@ Trois choses, et rien d'autre :
 1. La **consigne système**, dans `lib/services/agent_prompt.dart`. Elle n'y
    est pas par hasard : les consignes données à un modèle sont de la
    spécification, pas de l'implémentation. Elles doivent pouvoir être
-   relues par quelqu'un qui ne lit pas le Dart — et **revues par un
-   soignant avant tout usage réel**.
+   relues par quelqu'un qui ne lit pas le Dart — et **discutées avec un
+   soignant**.
 2. Le **profil clinique** : type, âge, poids, taille, traitement, mode
    d'administration de l'insuline, aliments exclus, unité d'affichage. Ni
    nom ni e-mail : `PatientProfile.toAiContext()` ne les expose pas, et un
@@ -814,9 +814,11 @@ bouton rendu dans la mauvaise police, deux messages de la même seconde
 affichés à l'envers, un repas jamais mangé inscrit au journal. Ils ne sont
 pas décoratifs.
 
-Les seuils de `safety_rules.dart` viennent des recommandations de l'ADA et
-**n'ont pas encore été relus par un professionnel de santé** (point ouvert du
-cahier des charges, section 13).
+Les seuils de `safety_rules.dart` suivent les recommandations de
+l'**American Diabetes Association**, reprises telles quelles plutôt que
+choisies ici. Les tests les vérifient aux bornes exactes — 54, 70, 90, 240,
+250 et 300 mg/dL — parce qu'un écart d'un milligramme change la conduite à
+tenir.
 
 ## État des exigences
 

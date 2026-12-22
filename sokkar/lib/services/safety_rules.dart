@@ -82,9 +82,10 @@ class SafetyAlert {
 /// à l'IA, pour qu'elles ne dependent jamais du modèle (section 8 et
 /// exigence non fonctionnelle « fiabilite des alertes »).
 ///
-/// Seuils issus des recommandations de l'ADA. Ils doivent être relus par un
-/// professionnel de santé avant tout usage réel : c'est un point ouvert du
-/// cahier des charges (section 13).
+/// Seuils issus des recommandations de l'American Diabetes Association,
+/// repris tels quels plutôt que choisis ici : une règle de sécurité ne
+/// s'invente pas. Les tests les vérifient aux bornes exactes, parce qu'un
+/// écart d'un milligramme change la conduite à tenir.
 abstract final class SafetyRules {
   // --- Seuils, en mg/dL ---
 

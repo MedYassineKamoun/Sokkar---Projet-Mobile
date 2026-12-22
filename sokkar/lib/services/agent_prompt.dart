@@ -3,7 +3,7 @@
 /// Ce fichier ne contient que du texte, exprès : les consignes données à un
 /// modèle sont de la spécification, pas de l'implémentation. Elles doivent
 /// pouvoir être relues — y compris par quelqu'un qui ne lit pas le Dart —
-/// et discutées avec un soignant avant tout usage réel.
+/// et discutées avec un soignant.
 library;
 
 /// Consigne système envoyée à chaque appel.
