@@ -16,10 +16,11 @@ Future<void> main() async {
     try {
     await FirebaseAppCheck.instance.activate(
       providerAndroid: kDebugMode
-          ? AndroidDebugProvider()
-          : AndroidPlayIntegrityProvider(),
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
       providerApple:
-          kDebugMode ? AppleDebugProvider() : AppleAppAttestProvider(),
+         kDebugMode ? const AppleDebugProvider() 
+          : const  AppleAppAttestProvider(),
       // Placeholder : en mode debug, la clé reCAPTCHA n'est pas utilisée.
       providerWeb: ReCaptchaV3Provider('recaptcha-v3-site-key'),
     );
