@@ -8,6 +8,7 @@ import '../models/glucose_reading.dart';
 import '../models/meal.dart';
 import '../models/patient_profile.dart';
 import '../services/agent_service.dart';
+import '../services/cloud_service.dart';
 import '../services/gemini_agent.dart';
 import '../services/reminders.dart';
 import '../services/glucose_units.dart';
@@ -19,7 +20,6 @@ import 'journal_tools.dart';
 import 'local_store.dart';
 import 'migration.dart';
 import 'repository.dart';
-import '../services/cloud_service.dart';
 
 /// État de l'application.
 ///
@@ -283,10 +283,21 @@ class AppState extends ChangeNotifier {
     await _ecrisReglage(<String, Object?>{'deconnecte': false});
     _signedIn = true;
     notifyListeners();
-    if (account.email != JeuDeDemonstration.email) {
+    if (miroirAutorise(account.email)) {
       unawaited(CloudService.connecte(account.email, password));
     }
   }
+
+  /// `true` si ce compte a le droit d'avoir un miroir Firebase.
+  ///
+  /// Le compte de démonstration n'en a pas : il est identique sur tous les
+  /// appareils et son adresse n'appartient à personne, donc le premier à
+  /// se connecter prendrait l'adresse chez Firebase pour tous les autres.
+  /// `Account.create` met déjà l'adresse en minuscules ; la comparaison le
+  /// refait pour ne pas dépendre de cet ordre.
+  @visibleForTesting
+  static bool miroirAutorise(String email) =>
+      email.trim().toLowerCase() != JeuDeDemonstration.email;
 
   /// `true` si l'e-mail et le mot de passe correspondent au compte local.
   Future<bool> signIn({
@@ -304,8 +315,8 @@ class AppState extends ChangeNotifier {
       await _ecrisReglage(<String, Object?>{'deconnecte': false});
       _signedIn = true;
       notifyListeners();
-      if (account.email != JeuDeDemonstration.email) {
-      unawaited(CloudService.connecte(account.email, password));
+      if (miroirAutorise(account.email)) {
+        unawaited(CloudService.connecte(account.email, password));
       }
     }
     return ok;

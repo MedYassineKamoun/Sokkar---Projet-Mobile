@@ -53,8 +53,9 @@ class ProfileScreen extends StatelessWidget {
         title: const Text('Effacer mes données ?'),
         content: const Text(
           'Votre compte, votre profil, vos mesures, vos repas et vos '
-          'activités seront supprimés de cet appareil. Cette action est '
-          'définitive.',
+          'activités seront supprimés de cet appareil, et la copie de '
+          'sauvegarde chez Firebase sera supprimée aussi. Cette action '
+          'est définitive.',
         ),
         actions: <Widget>[
           TextButton(
