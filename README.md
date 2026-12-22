@@ -179,18 +179,3 @@ l'écran, et contraste des couleurs.
 Plusieurs existent parce qu'un défaut est passé : un repas jamais mangé
 inscrit au journal, deux messages de la même seconde affichés à l'envers, un
 libellé rendu dans la mauvaise police. Ils ne sont pas décoratifs.
-
----
-
-## Avertissement
-
-Sokkar conseille, il ne remplace pas le médecin.
-
-Les seuils médicaux codés dans l'application suivent les recommandations de
-l'**American Diabetes Association**, reprises telles quelles plutôt que
-choisies ici : une règle de sécurité ne s'invente pas. Ils sont évalués par
-l'application elle-même, **avant tout appel à l'IA**, et des tests les
-vérifient aux bornes exactes — 54, 70, 90, 240, 250 et 300 mg/dL.
-
-L'application accompagne le patient au quotidien ; le traitement reste la
-décision du médecin traitant.
