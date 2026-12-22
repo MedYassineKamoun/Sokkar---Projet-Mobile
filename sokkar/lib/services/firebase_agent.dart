@@ -68,7 +68,7 @@ class FirebaseAgent implements AgentService {
 
     final contents = <Content>[
       Content.text(resume.toString()),
-      Content.model(<Part>[TextPart('Compris. Je tiens compte de ce profil.')]),
+      Content.model(<Part>[const TextPart('Compris. Je tiens compte de ce profil.')]),
       for (final message in context.history)
         message.role == ChatRole.patient
             ? Content.text(message.text)
