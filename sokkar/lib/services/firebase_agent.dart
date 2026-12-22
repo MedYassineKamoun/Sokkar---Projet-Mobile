@@ -68,7 +68,8 @@ class FirebaseAgent implements AgentService {
 
     final contents = <Content>[
       Content.text(resume.toString()),
-      Content.model(<Part>[const TextPart('Compris. Je tiens compte de ce profil.')]),
+      Content.model(
+          <Part>[const TextPart('Compris. Je tiens compte de ce profil.')]),
       for (final message in context.history)
         message.role == ChatRole.patient
             ? Content.text(message.text)
@@ -76,9 +77,8 @@ class FirebaseAgent implements AgentService {
       Content.text(question),
     ];
 
-    final res = await _m
-        .generateContent(contents)
-        .timeout(const Duration(seconds: 60));
+    final res =
+        await _m.generateContent(contents).timeout(const Duration(seconds: 60));
     final text = res.text;
     if (text == null || text.trim().isEmpty) {
       throw Exception('Réponse vide du modèle.');
@@ -114,7 +114,8 @@ class FirebaseAgent implements AgentService {
     }
     return AgentReply(text: raw, fromModel: true);
   }
-    static String? _sauveReponse(String raw) {
+
+  static String? _sauveReponse(String raw) {
     final debut = RegExp(r'"reponse"\s*:\s*"').firstMatch(raw);
     if (debut == null) return null;
     final tampon = StringBuffer();
