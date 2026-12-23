@@ -317,12 +317,33 @@ Le fichier accepte aussi `GEMINI_MODEL` et `GEMINI_JSON`.
 ### Le nom du modèle vieillit vite
 
 Vérifié avec une vraie clé : **`gemini-2.5-flash` n'est plus servi aux clés
-récentes**, l'API répond 404 en nommant un remplaçant. Le défaut est donc
-`gemini-3.5-flash`, qui répond aujourd'hui.
+récentes**, l'API répond 404 en nommant un remplaçant.
 
 Les modèles les plus demandés renvoient par ailleurs des 503 « forte
-demande » par intermittence. L'application relance deux fois avant de
-basculer sur le repli local ; si cela persiste, changez de modèle.
+demande ». Le 23/12, `gemini-3.5-flash`, `-3.6`, `-3.7`, `-3.8` et
+`flash-latest` étaient tous saturés en même temps, pendant des heures.
+Le défaut est donc **`gemini-3.5-flash-lite`**, qui répondait en trois à
+six secondes, appels d'outils compris. Les réponses sont un peu plus
+courtes qu'avec un modèle complet ; un modèle saturé n'en donne aucune.
+
+Pour voir ce que votre clé accepte, et basculer sur un modèle complet
+quand la demande retombe :
+
+```bash
+curl -H "x-goog-api-key: VOTRE_CLE" \
+  https://generativelanguage.googleapis.com/v1beta/models
+```
+
+Un détail qui coûte du temps si on l'ignore : **les modèles `-lite`
+refusent `thinkingConfig`** et répondent 400 « Request contains an invalid
+argument » dès que le champ est présent. L'application l'omet pour eux ;
+c'est `_refuseThinkingConfig`, dans `gemini_agent.dart`.
+
+Pour vérifier qu'une clé fonctionne, sans lancer l'application :
+
+```bash
+flutter test tool/essai_agent_test.dart --dart-define-from-file=dart_define.json
+```
 
 Ces épisodes peuvent être francs : le 20/12/2026, toute la famille `flash`
 était injoignable pendant près d'une heure — 503, puis des requêtes qui ne

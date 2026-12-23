@@ -1,6 +1,6 @@
 {
   "_lisez_moi": "Copiez ce fichier en dart_define.json, à côté, et mettez-y votre clé. dart_define.json est ignoré par git : il ne partira jamais dans le dépôt. Ne renommez pas celui-ci, il sert de modèle.",
   "GEMINI_API_KEY": "",
-  "GEMINI_MODEL": "gemini-3.5-flash",
+  "GEMINI_MODEL": "gemini-3.5-flash-lite",
   "GEMINI_JSON": "true"
 }
