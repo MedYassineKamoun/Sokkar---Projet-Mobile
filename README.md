@@ -35,7 +35,7 @@ Le compte s'installe au premier lancement avec trois semaines de journal :
 écrans remplis sans rien saisir.
 
 Deux réserves sur le navigateur, expliquées dans
-[le README de l'application](sokkar/README.md) : sans clé Gemini l'assistant
+[le README de l'application](https://github.com/MedYassineKamoun/Sokkar---Projet-Mobile/blob/main/sokkar/README.md) : sans clé Gemini l'assistant
 répond en local et le dit, et les rappels sont grisés — un navigateur ne sait
 pas programmer de notification. L'APK Android, lui, les gère.
 
@@ -83,6 +83,14 @@ flutter build apk --release
 **Android 10 minimum.** L'APK produit est durci : code obfusqué par R8,
 sauvegardes système coupées, aucune permission superflue.
 
+Pour installer un APK déjà construit, copiez-le sur le téléphone et
+ouvrez-le ; Android demandera d'autoriser l'installation depuis cette
+source. Par câble : `adb install -r sokkar.apk`.
+
+Un APK construit avec `--dart-define-from-file=dart_define.json` **porte la
+clé Gemini en clair**. Il fonctionne sans elle — l'assistant répond alors en
+local — donc un APK destiné à être distribué se construit sans le drapeau.
+
 ### Le backend
 
 **Sokkar n'a pas de serveur à installer, et c'est un choix d'architecture.**
@@ -111,9 +119,13 @@ le « backend », et elle ne se lance qu'une fois par projet Firebase :
 firebase deploy --only firestore:rules
 ```
 
-Elle applique [`sokkar/firestore.rules`](sokkar/firestore.rules), qui limite
-chaque patient à son propre document. **Tant qu'elle n'a pas été lancée, les
-profils ne sont pas protégés.**
+Elle applique [`sokkar/firestore.rules`](https://github.com/MedYassineKamoun/Sokkar---Projet-Mobile/blob/main/sokkar/firestore.rules), qui limite
+chaque patient à son propre document. Elle **a été lancée** sur le projet du
+groupe : une lecture de la collection des profils sans authentification
+répond `403`.
+
+Si vous repartez sur votre propre projet Firebase, relancez-la : tant
+qu'elle ne l'a pas été, les profils ne sont pas protégés.
 
 ### La communication entre les deux
 
@@ -156,8 +168,8 @@ fonctionne donc sans réseau. Le script d'extraction est dans
 
 | Dossier | Contenu |
 |---|---|
-| [`sokkar/`](sokkar/) | L'application Flutter, et [son README détaillé](sokkar/README.md) |
-| [`maquettes/`](maquettes/) | Les 17 écrans dessinés avant le développement |
+| [`sokkar/`](https://github.com/MedYassineKamoun/Sokkar---Projet-Mobile/tree/main/sokkar/) | L'application Flutter, et [son README détaillé](https://github.com/MedYassineKamoun/Sokkar---Projet-Mobile/blob/main/sokkar/README.md) |
+| [`maquettes/`](https://github.com/MedYassineKamoun/Sokkar---Projet-Mobile/tree/main/maquettes/) | Les 17 écrans dessinés avant le développement |
 
 Le cahier des charges, les présentations et l'étude de marché sont déposés
 sur l'espace du cours : ils alourdissaient le dépôt sans servir à qui vient
