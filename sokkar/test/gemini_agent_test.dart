@@ -95,6 +95,52 @@ void main() {
       expect(body, isNot(contains('@')));
     });
 
+    test('elle omet thinkingConfig sur un modèle -lite', () async {
+      // Les -lite répondent 400 « Request contains an invalid argument »
+      // dès que le champ est présent, quelle que soit sa valeur.
+      late Map<String, Object?> sent;
+      final agent = GeminiAgent(
+        apiKey: 'cle-de-test',
+        model: 'gemini-3.5-flash-lite',
+        client: MockClient((request) async {
+          sent = jsonDecode(request.body) as Map<String, Object?>;
+          expect(request.url.toString(), contains('gemini-3.5-flash-lite'));
+          return http.Response(
+            answer(<String, Object?>{'reponse': 'Bonjour.'}),
+            200,
+          );
+        }),
+      );
+
+      await agent.ask('Bonjour', context);
+
+      final config = sent['generationConfig']! as Map<String, Object?>;
+      expect(config.containsKey('thinkingConfig'), isFalse);
+      // Le reste du réglage ne bouge pas.
+      expect(config['temperature'], 0.6);
+    });
+
+    test('elle garde thinkingConfig sur un modèle complet', () async {
+      late Map<String, Object?> sent;
+      final agent = GeminiAgent(
+        apiKey: 'cle-de-test',
+        model: 'gemini-3.5-flash',
+        client: MockClient((request) async {
+          sent = jsonDecode(request.body) as Map<String, Object?>;
+          return http.Response(
+            answer(<String, Object?>{'reponse': 'Bonjour.'}),
+            200,
+          );
+        }),
+      );
+
+      await agent.ask('Bonjour', context);
+
+      final config = sent['generationConfig']! as Map<String, Object?>;
+      final pensee = config['thinkingConfig']! as Map<String, Object?>;
+      expect(pensee['thinkingBudget'], 0);
+    });
+
     test('elle demande une réponse structurée', () async {
       late Map<String, Object?> sent;
       final agent = GeminiAgent(

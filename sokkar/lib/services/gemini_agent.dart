@@ -23,9 +23,10 @@ import 'firebase_agent.dart';
 class GeminiAgent implements AgentService {
   /// La clé peut être fournie à la construction — ce que font les tests —
   /// ou, en temps normal, venir de la compilation.
-  GeminiAgent({http.Client? client, String? apiKey})
+  GeminiAgent({http.Client? client, String? apiKey, String? model})
       : _client = client ?? http.Client(),
-        _apiKey = apiKey ?? GeminiAgent.apiKey;
+        _apiKey = apiKey ?? GeminiAgent.apiKey,
+        model = model ?? GeminiAgent.defaultModel;
 
   /// Clé injectée au lancement. Vide par défaut.
   static const apiKey = String.fromEnvironment('GEMINI_API_KEY');
@@ -33,11 +34,23 @@ class GeminiAgent implements AgentService {
   /// Modèle utilisé.
   ///
   /// `gemini-2.5-flash` n'est plus servi aux clés récentes : l'API répond
-  /// 404 en indiquant un remplaçant. La valeur ci-dessous a été vérifiée
-  /// avec une vraie clé. Pour voir ce que la vôtre accepte :
+  /// 404 en indiquant un remplaçant. Pour voir ce que la vôtre accepte :
   /// `GET https://generativelanguage.googleapis.com/v1beta/models`.
-  static const model =
-      String.fromEnvironment('GEMINI_MODEL', defaultValue: 'gemini-3.5-flash');
+  ///
+  /// Le défaut est un `-lite` parce qu'il répond. Mesuré le 23/12 sur une
+  /// vraie clé : `gemini-3.5-flash`, `-3.6`, `-3.7`, `-3.8` et
+  /// `flash-latest` renvoyaient tous 503 « forte demande », quand les
+  /// `-lite` répondaient en trois à six secondes, appels d'outils
+  /// compris. Un modèle plus petit donne des réponses un peu plus
+  /// courtes ; un modèle saturé n'en donne aucune.
+  static const defaultModel = String.fromEnvironment(
+    'GEMINI_MODEL',
+    defaultValue: 'gemini-3.5-flash-lite',
+  );
+
+  /// Modèle de cette instance. Injectable pour que les tests couvrent les
+  /// deux familles sans toucher à la compilation.
+  final String model;
 
   /// Sortie structurée. À passer à `false`
   /// (`--dart-define=GEMINI_JSON=false`) si le modèle choisi refuse le
@@ -219,6 +232,12 @@ class GeminiAgent implements AgentService {
     return <String, Object?>{'role': 'user', 'parts': parts};
   }
 
+  /// Vrai pour les modeles qui rejettent `thinkingConfig`.
+  ///
+  /// Teste le nom plutot qu'une liste figee : Google publie regulierement
+  /// de nouveaux `-lite`, et une liste close les manquerait.
+  bool get _refuseThinkingConfig => model.contains('lite');
+
   String _requestBody(List<Object?> contents, {required bool avecOutils}) =>
       jsonEncode(<String, Object?>{
         'systemInstruction': <String, Object?>{
@@ -238,7 +257,15 @@ class GeminiAgent implements AgentService {
           // La reflexion interne n'apporte rien sur des reponses de cinq
           // lignes : elle coute du temps et des jetons, et elle a ete vue
           // en defaut avec la sortie structuree sur les modeles 2.5.
-          'thinkingConfig': <String, Object?>{'thinkingBudget': 0},
+          //
+          // Les modeles -lite refusent ce reglage : ils repondent 400
+          // « Request contains an invalid argument » des que le champ est
+          // present, quelle que soit sa valeur. Ils ne reflechissent pas
+          // par defaut, donc l'omettre ne change rien a leur sortie -- et
+          // les mesures du 23/12 donnent 0,7 s sans le champ contre un
+          // refus avec.
+          if (!_refuseThinkingConfig)
+            'thinkingConfig': <String, Object?>{'thinkingBudget': 0},
           if (useJsonOutput) ...<String, Object?>{
             'responseMimeType': 'application/json',
             'responseSchema': agentResponseSchema,
